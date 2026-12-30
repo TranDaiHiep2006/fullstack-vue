@@ -49,7 +49,12 @@ export function fmtDateTime(value) {
   })
 }
 
-export const fmtMoney = (v) => new Intl.NumberFormat('vi-VN').format(v || 0) + 'đ'
+export const fmtMoney = (v) => {
+  const n = Number(v)
+  return new Intl.NumberFormat('vi-VN').format(Number.isFinite(n) ? n : 0) + 'đ'
+}
+
+export const roleLabel = (role) => ({ Student: 'Sinh viên', Librarian: 'Thủ thư', Admin: 'Quản trị' }[role] || role || '—')
 
 export const loanStatusLabel = {
   PendingApproval: 'Chờ duyệt',
@@ -83,4 +88,20 @@ export const fineStatusColor = {
   Unpaid: 'error',
   Paid: 'success',
   Waived: 'grey',
+}
+
+export const reservationStatusLabel = {
+  Waiting: 'Đang chờ có sách',
+  ReadyForPickup: 'Đã có sách — chờ lấy',
+  Fulfilled: 'Đã lấy sách',
+  Cancelled: 'Đã hủy',
+  Expired: 'Đã hết hạn lấy',
+}
+
+export const reservationStatusColor = {
+  Waiting: 'warning',
+  ReadyForPickup: 'info',
+  Fulfilled: 'success',
+  Cancelled: 'grey',
+  Expired: 'error',
 }

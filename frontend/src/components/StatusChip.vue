@@ -4,7 +4,7 @@
 
 <script setup>
 import { computed } from 'vue'
-import { loanStatusLabel, loanStatusColor, fineStatusLabel, fineStatusColor } from '../api/http'
+import { loanStatusLabel, loanStatusColor, fineStatusLabel, fineStatusColor, reservationStatusLabel, reservationStatusColor } from '../api/http'
 
 const props = defineProps({ status: { type: String, default: '' } })
 
@@ -19,9 +19,9 @@ const copyMap = {
 }
 
 const label = computed(() =>
-  copyMap[props.status]?.t || loanStatusLabel[props.status] || fineStatusLabel[props.status] || props.status,
+  copyMap[props.status]?.t || loanStatusLabel[props.status] || fineStatusLabel[props.status] || reservationStatusLabel[props.status] || props.status,
 )
 const color = computed(() =>
-  copyMap[props.status]?.c || loanStatusColor[props.status] || fineStatusColor[props.status] || 'grey',
+  copyMap[props.status]?.c || loanStatusColor[props.status] || fineStatusColor[props.status] || reservationStatusColor[props.status] || 'grey',
 )
 </script>

@@ -34,3 +34,23 @@ body {
   border: 1px solid #e2e8f0 !important;
   box-shadow: none !important;
 }
+
+/* P3: tables readable with controlled horizontal scroll */
+.v-table { overflow-x: auto; }
+.v-table table { min-width: 760px; }
+.v-table td, .v-table th { white-space: normal; }
+.no-min-table table { min-width: 0 !important; }
+@media (max-width: 960px) {
+  .v-container.pa-6 { padding: 16px !important; }
+  .page-title { font-size: 19px; }
+}
+
+/* P3: tables readable with controlled horizontal scroll */
+.v-table { overflow-x: auto; }
+.v-table table { min-width: 760px; }
+.v-table td, .v-table th { white-space: normal; }
+.no-min-table table { min-width: 0 !important; }
+@media (max-width: 960px) {
+  .v-container.pa-6 { padding: 16px !important; }
+  .page-title { font-size: 19px; }
+}

@@ -1,4 +1,4 @@
-# Cơ sở dữ liệu (P2)
+# Cơ sở dữ liệu (P3, gồm P2)
 
 EF Core 8 + SQL Server, migrations: `InitialP1`, `20261230151105_P2BorrowingWorkflow` (thêm `Loans.BookId` FK Restrict + index, `Loans.Note`, `Loans.Reason`, `Fines.WaivedById`; `Loans.BookCopyId` chuyển nullable). Seed idempotent khi khởi động.
 
@@ -17,3 +17,12 @@ FK Restrict giữ lịch sử mượn khi xóa đầu sách (soft-delete nếu c
 ## Trạng thái thực tế sau P2 verification (đã dọn test data, truy vấn trực tiếp DB)
 Books 61 · BookCopies 212 (Available 151) · Users 33 · Categories 8 · Loans 5 (Borrowed 2, Overdue lưu trữ 1, PendingApproval 2) · Fines 1 (Unpaid 10.000đ của sinh viên demo) · Notifications 1 · AuditLogs 0 · LoanRules 1.
 Seed P1 sửa theo thiết kế P2: PendingApproval không gán BookCopyId; phiếu quá hạn mẫu lưu Borrowed với DueDate quá khứ (overdue suy diễn) — trên DB hiện tại phiếu mẫu đó vẫn mang giá trị Overdue lưu trữ từ P1 và được backend chuẩn hóa khi đọc/xử lý.
+
+## P3 — Reservations & reader management
+Migration `20261230171815_P3ReservationsAndReaderManagement` (đã apply vào `LibraryDb` trên `\.TRANHIEP`).
+
+- **Reservation** (trước đây chỉ là placeholder chặn gia hạn): thêm `BookCopyId` (nullable, gán khi ReadyForPickup), `PickupDeadline`, `FulfilledAt`, `LoanId` (phiếu tạo khi lấy sách), `Reason` (hủy/hết hạn), `QueuePosition` (FIFO theo CreatedAt). Status ∈ Waiting/ReadyForPickup/Fulfilled/Cancelled/Expired. FK: Student→User, Book→Book, BookCopy→BookCopy, Loan→Loan (Restrict).
+- **User**: thêm `LockReason` (lý do khóa thẻ gần nhất). IsActive=false = khóa thẻ: không đăng nhập/đăng ký/đặt trước/gia hạn; phiếu/phạt cũ vẫn hiển thị, trả sách/đóng phạt vẫn xử lý.
+- Seed P3 idempotent: sinh viên bị khóa demo `1871020999` (Bùi Văn Khóa, LockReason rõ ràng). Lượt đặt trước mẫu chỉ tạo trên DB khi còn dữ liệu phù hợp lúc seed lần đầu; smoke test P3 tạo thêm đầu sách “P3 Smoke Book …” (đã đánh dấu rõ, tài khoản test bị khóa sau kiểm thử) — counts chi tiết trong REPORT.md §6.
+
+Quy tắc quota: số lượng tính quota của LoanService = phiếu đang hoạt động (ApprovedWaitingPickup/Borrowed/Overdue) + reservation ReadyForPickup, so với `LoanRule.MaxBooks`.

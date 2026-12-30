@@ -19,7 +19,7 @@ public static class SeedData
         var faculties = new[] { "Công nghệ thông tin", "Quản trị kinh doanh", "Ngoại ngữ", "Luật", "Y học", "Kế toán", "Quan hệ công chúng" };
         for (int i = 1; i <= 30; i++) { string code = $"187102{i:D4}"; if (await db.Users.AnyAsync(x => x.Username == code, ct)) continue; string name = $"{first[i % first.Length]} {mid[(i * 3) % mid.Length]} {last[(i * 7) % last.Length]}"; db.Users.Add(MakeUser(code, name, Roles.Student, $"CNTT18-{(i % 5) + 1:D2}", faculties[i % faculties.Length])); }
         await db.SaveChangesAsync(ct);
-        if (await db.Books.AnyAsync(ct) && await db.BookCopies.AnyAsync(ct)) { await SeedLoans(db, ct); return; }
+        if (await db.Books.AnyAsync(ct) && await db.BookCopies.AnyAsync(ct)) { await SeedLoans(db, ct); await SeedReservationsAndLockedReader(db, ct); return; }
         var catList = await db.Categories.ToListAsync(ct);
         var titles = new (string T, string A, string P, int Y, string L, int Pages, string Cat)[]{
    ("Nhập môn lập trình Python","Nguyễn Văn A","NXB Giáo dục",2022,"Tiếng Việt",320,"cong-nghe-thong-tin"),("Cấu trúc dữ liệu và giải thuật","Trần Thị B","NXB Khoa học",2021,"Tiếng Việt",450,"cong-nghe-thong-tin"),("Cơ sở dữ liệu","Lê Văn C","NXB Đại học Quốc gia",2023,"Tiếng Việt",410,"cong-nghe-thong-tin"),("Mạng máy tính","Phạm Minh D","NXB Giáo dục",2020,"Tiếng Việt",380,"cong-nghe-thong-tin"),("Hệ điều hành","Hoàng Thu E","NXB Khoa học kỹ thuật",2019,"Tiếng Việt",520,"cong-nghe-thong-tin"),("Lập trình web với Vue và ASP.NET Core","Đỗ Quang F","NXB Thông tin",2024,"Tiếng Việt",460,"cong-nghe-thong-tin"),("Trí tuệ nhân tạo nhập môn","Vũ Hải G","NXB Đại học Quốc gia",2023,"Tiếng Việt",390,"cong-nghe-thong-tin"),("An toàn thông tin","Ngô Đức H","NXB Khoa học kỹ thuật",2022,"Tiếng Việt",340,"cong-nghe-thong-tin"),
@@ -39,7 +39,47 @@ public static class SeedData
             await db.SaveChangesAsync(ct);
         }
         await SeedLoans(db, ct);
+        await SeedReservationsAndLockedReader(db, ct);
     }
+
+    static async Task SeedReservationsAndLockedReader(AppDbContext db, CancellationToken ct)
+    {
+        // Locked reader example (idempotent)
+        if (!await db.Users.AnyAsync(u => u.Username == "1871020999", ct))
+        {
+            var hasher = new PasswordHasher<User>();
+            var locked = new User { Username = "1871020999", FullName = "Bùi Văn Khóa (demo khóa thẻ)", Email = "1871020999@dainam.edu.vn", Role = Roles.Student, ClassCode = "CNTT18-05", Faculty = "Công nghệ thông tin", Phone = "0901234567", CardIssuedAt = new DateTime(2024, 9, 1), CardExpiresAt = new DateTime(2028, 9, 1), IsActive = false, LockReason = "Demo: thẻ bị khóa do vi phạm nội quy đọc (P3 seed)." };
+            locked.PasswordHash = hasher.HashPassword(locked, "123456");
+            db.Users.Add(locked);
+            await db.SaveChangesAsync(ct);
+        }
+        if (await db.Reservations.AnyAsync(ct)) return;
+        // Choose an out-of-stock title: all copies Borrowed/Reserved/Repair (no Available). Fallback: pick a booked title and ensure copies not Available by leaving as-is? We only seed if a true out-of-stock title exists; otherwise pick title of first Borrowed loan copy and mark its other copies Borrowed is intrusive — instead use first book with zero Available.
+        var books = await db.Books.Include(b => b.Copies).Where(b => b.IsActive).ToListAsync(ct);
+        var oos = books.FirstOrDefault(b => b.Copies.Count > 0 && b.Copies.All(c => c.Status != CopyStatuses.Available));
+        if (oos == null) return; // fresh-seed catalog always yields some titles after loan seeding; if current dev DB differs, reservations demo can be created via smoke test against real out-of-stock title.
+        var students = await db.Users.Where(u => u.Role == Roles.Student && u.IsActive && u.Username != "1871020223").OrderBy(u => u.Id).Take(3).ToListAsync(ct);
+        if (students.Count < 2) return;
+        var now = DateTime.UtcNow;
+        // Reservation 1: ReadyForPickup needs a Reserved copy. Find a Reserved copy of oos book; if none, use first Repair? No — find any Reserved copy overall belonging to oos; if unavailable skip ready demo.
+        var reservedCopy = oos.Copies.FirstOrDefault(c => c.Status == CopyStatuses.Reserved);
+        int idx = 0;
+        foreach (var s in students)
+        {
+            var r = new Reservation { StudentId = s.Id, BookId = oos.Id, CreatedAt = now.AddHours(-(10 - idx * 3)), Status = ReservationStatuses.Waiting, QueuePosition = idx + 1 };
+            if (idx == 0 && reservedCopy != null)
+            {
+                r.Status = ReservationStatuses.ReadyForPickup;
+                r.BookCopyId = reservedCopy.Id;
+                r.PickupDeadline = now.AddHours(48);
+                r.ExpiryDate = r.PickupDeadline;
+            }
+            db.Reservations.Add(r);
+            idx++;
+        }
+        await db.SaveChangesAsync(ct);
+    }
+
     static async Task SeedLoans(AppDbContext db, CancellationToken ct)
     {
         if (await db.Loans.AnyAsync(ct)) return;

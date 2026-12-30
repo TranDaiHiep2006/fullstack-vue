@@ -8,7 +8,7 @@
       <v-card elevation="0" class="pa-6">
         <v-row>
           <v-col cols="12" md="3" class="d-flex justify-center">
-            <BookCover :book="book" :size="150" />
+            <BookCover :book="book" :size="128" />
           </v-col>
           <v-col cols="12" md="9">
             <h1 class="page-title">{{ book.Title }}</h1>
@@ -52,7 +52,32 @@
                 Nút đăng ký bị khóa cho đến khi các mục chưa đạt ở trên được xử lý (trả sách quá hạn / đóng phạt tại quầy).
               </div>
             </template>
-            <v-alert v-else type="info" variant="tonal" class="mt-4">
+            <!-- P3: Đặt trước khi hết sách -->
+            <template v-if="!auth.isStaff && book.AvailableCopies === 0">
+              <v-alert v-if="resEligibility && !resEligibility.CanReserve && resEligibility.MyReservationStatus" type="info" variant="tonal" class="mt-4">
+                <div class="font-weight-semibold">Bạn đã đặt trước đầu sách này</div>
+                <div>Trạng thái: <strong>{{ reservationStatusLabel[resEligibility.MyReservationStatus] || resEligibility.MyReservationStatus }}</strong><span v-if="resEligibility.MyQueuePosition"> — Vị trí hàng chờ: {{ resEligibility.MyQueuePosition }} / {{ resEligibility.QueueLength }}</span></div>
+                <v-btn variant="text" size="small" to="/my-reservations" class="mt-1">Xem đặt trước của tôi</v-btn>
+              </v-alert>
+              <v-alert v-else-if="resEligibility" :type="resEligibility.CanReserve ? 'success' : 'warning'" variant="tonal" class="mt-4">
+                <div class="font-weight-semibold mb-1">{{ resEligibility.CanReserve ? 'Bạn đủ điều kiện đặt trước đầu sách này.' : 'Chưa đặt trước được:' }}</div>
+                <div class="meta mb-1">Hàng chờ hiện tại: {{ resEligibility.QueueLength }} lượt ({{ resEligibility.WaitingCount }} đang chờ, {{ resEligibility.ReadyCount }} đã có sách chờ lấy).</div>
+                <ul class="ml-4" style="line-height:1.6">
+                  <li v-for="c in resEligibility.Checks" :key="c.Code"><v-icon size="16" :color="c.Passed ? 'success' : 'error'">{{ c.Passed ? 'mdi-check-circle' : 'mdi-close-circle' }}</v-icon> {{ c.Label }}<span v-if="!c.Passed && c.Detail"> — {{ c.Detail }}</span></li>
+                </ul>
+              </v-alert>
+              <v-alert v-if="resSuccess" type="success" variant="tonal" class="mt-3">{{ resSuccess }} <v-btn variant="text" size="small" to="/my-reservations" class="ml-2">Xem đặt trước của tôi</v-btn></v-alert>
+              <v-alert v-if="resError" type="error" variant="tonal" class="mt-3">{{ resError }}</v-alert>
+              <div class="d-flex ga-2 mt-3 flex-wrap">
+                <v-btn color="primary" prepend-icon="mdi-bookmark-plus-outline" :disabled="!resEligibility?.CanReserve || reserving" :loading="reserving" @click="confirmReserve">Đặt trước sách này</v-btn>
+                <v-btn variant="outlined" to="/my-reservations">Đặt trước của tôi</v-btn>
+              </div>
+              <div class="meta mt-2">Đặt trước chỉ dành cho đầu sách hết sách. Khi có bản sao trả về, thư viện sẽ giữ sách cho người đầu hàng và thông báo cho bạn.</div>
+            </template>
+            <template v-else-if="!auth.isStaff && book.ReservationCount > 0">
+              <v-alert type="info" variant="tonal" class="mt-4">Đầu sách đang có {{ book.ReservationCount }} lượt đặt trước ({{ book.WaitingReservations }} đang chờ, {{ book.ReadyReservations }} đã có sách chờ lấy). Bản sao trống sẽ ưu tiên cho người đặt trước đầu tiên (FIFO).</v-alert>
+            </template>
+            <v-alert v-else-if="auth.isStaff" type="info" variant="tonal" class="mt-4">
               Tài khoản nhân viên không đăng ký mượn sách. Hãy đăng nhập bằng tài khoản sinh viên để mượn sách.
             </v-alert>
           </v-col>
@@ -100,7 +125,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { api, errMsg } from '../api/http'
+import { api, errMsg, reservationStatusLabel } from '../api/http'
 import { useAuth } from '../stores/auth'
 import BookCover from '../components/BookCover.vue'
 import StatusChip from '../components/StatusChip.vue'
@@ -116,6 +141,11 @@ const registerError = ref('')
 const registering = ref(false)
 const registerDialog = ref(false)
 const note = ref('')
+const resEligibility = ref(null)
+const resSuccess = ref('')
+const resError = ref('')
+const reserving = ref(false)
+const ruleHours = ref(48)
 
 const fields = computed(() => (book.value ? [
   { k: 'ISBN', v: book.value.Isbn },
@@ -128,6 +158,20 @@ const fields = computed(() => (book.value ? [
   { k: 'Tổng bản sao', v: book.value.TotalCopies },
 ] : []))
 
+async function loadReservationEligibility() {
+  if (auth.isStaff) return
+  try { resEligibility.value = (await api.get('/reservations/eligibility', { params: { bookId: props.id } })).data } catch { resEligibility.value = null }
+  try { const r = (await api.get('/dashboard/loan-rule')).data; ruleHours.value = r.PickupWindowHours } catch { /* LoanRule doc tu API khi co the */ }
+}
+async function confirmReserve() {
+  reserving.value = true; resError.value = ''; resSuccess.value = ''
+  try {
+    const { data } = await api.post('/reservations', { BookId: Number(props.id) })
+    resSuccess.value = `Đã đặt trước thành công — vị trí hàng chờ ${data.QueuePosition} / ${data.QueueLength}. Thư viện sẽ thông báo khi có sách.`
+    await loadReservationEligibility()
+    book.value = (await api.get('/books/' + props.id)).data
+  } catch (e) { resError.value = errMsg(e) } finally { reserving.value = false }
+}
 async function loadEligibility() {
   if (auth.isStaff) return
   try {
@@ -139,6 +183,7 @@ onMounted(async () => {
   try {
     book.value = (await api.get('/books/' + props.id)).data
     await loadEligibility()
+    await loadReservationEligibility()
   } catch (e) {
     error.value = errMsg(e)
   } finally {

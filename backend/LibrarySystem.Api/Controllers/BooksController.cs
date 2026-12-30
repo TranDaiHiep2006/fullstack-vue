@@ -35,11 +35,12 @@ public class BooksController(AppDbContext db) : ControllerBase
     private static IActionResult Err(ControllerBase c, string code, string message, int status = 400)
         => c.StatusCode(status, new ErrorResponse(code, message));
 
-    private static BookListDto ToListDto(Book b, string? categoryName) => new(
+    private static BookListDto ToListDto(Book b, string? categoryName, int waitingRes = 0, int readyRes = 0) => new(
         b.Id, b.Title, b.Author, b.Isbn, b.CategoryId, categoryName, b.Publisher,
         b.PublicationYear, b.Language, b.PageCount, b.CoverColor, b.ShelfLocation,
         b.Copies.Count, b.Copies.Count(c => c.Status == CopyStatuses.Available),
-        b.Copies.Any(c => c.Status == CopyStatuses.Available));
+        b.Copies.Any(c => c.Status == CopyStatuses.Available),
+        waitingRes + readyRes, waitingRes, readyRes);
 
     [AllowAnonymous]
     [HttpGet]
@@ -74,8 +75,13 @@ public class BooksController(AppDbContext db) : ControllerBase
 
         int total = await q.CountAsync();
         var items = await q.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+        var resCounts = await db.Reservations
+            .Where(r => r.Status == ReservationStatuses.Waiting || r.Status == ReservationStatuses.ReadyForPickup)
+            .GroupBy(r => new { r.BookId, r.Status })
+            .Select(g => new { g.Key.BookId, g.Key.Status, Count = g.Count() }).ToListAsync();
+        int ResCount(int bid, string st) => resCounts.Where(x => x.BookId == bid && x.Status == st).Sum(x => x.Count);
         return Ok(new PagedResult<BookListDto>(
-            items.Select(b => ToListDto(b, b.Category?.Name)).ToList(),
+            items.Select(b => ToListDto(b, b.Category?.Name, ResCount(b.Id, ReservationStatuses.Waiting), ResCount(b.Id, ReservationStatuses.ReadyForPickup))).ToList(),
             total, page, pageSize, (int)Math.Ceiling(total / (double)pageSize)));
     }
 
@@ -86,12 +92,15 @@ public class BooksController(AppDbContext db) : ControllerBase
         var book = await db.Books.Include(x => x.Category).Include(x => x.Copies)
             .FirstOrDefaultAsync(x => x.Id == id && x.IsActive);
         if (book == null) return Err(this, "NOT_FOUND", "Không tìm thấy đầu sách.", 404);
+        int waitingRes = await db.Reservations.CountAsync(r => r.BookId == id && r.Status == ReservationStatuses.Waiting);
+        int readyRes = await db.Reservations.CountAsync(r => r.BookId == id && r.Status == ReservationStatuses.ReadyForPickup);
         return Ok(new BookDetailDto(
             book.Id, book.Title, book.Author, book.Isbn, book.CategoryId, book.Category?.Name,
             book.Publisher, book.PublicationYear, book.Language, book.PageCount, book.Description,
             book.CoverColor, book.ShelfLocation, book.Copies.Count,
             book.Copies.Count(c => c.Status == CopyStatuses.Available),
-            book.Copies.Select(c => new BookCopyDto(c.Id, c.BookId, c.CopyCode, c.ShelfLocation, c.Condition, c.Status)).ToList()));
+            book.Copies.Select(c => new BookCopyDto(c.Id, c.BookId, c.CopyCode, c.ShelfLocation, c.Condition, c.Status)).ToList(),
+            waitingRes + readyRes, waitingRes, readyRes));
     }
 
     private static string? Validate(BookCreateDto d)
@@ -243,6 +252,13 @@ public class BookCopiesController(AppDbContext db) : ControllerBase
 [Authorize(Roles = "Librarian,Admin")]
 public class DashboardController(AppDbContext db, Services.LoanService loans) : ControllerBase
 {
+    [HttpGet("loan-rule")]
+    public async Task<IActionResult> LoanRule(CancellationToken ct)
+    {
+        var r = await loans.GetRuleAsync(ct);
+        return Ok(new LoanRuleDto(r.MaxBooks, r.LoanDays, r.RenewalDays, r.MaxRenewals, r.PickupWindowHours, r.DailyFine, r.BlockOnOverdue, r.BlockOnUnpaidFine));
+    }
+
     [HttpGet("summary")]
     public async Task<IActionResult> Summary(CancellationToken ct)
     {
@@ -269,6 +285,8 @@ public class DashboardController(AppDbContext db, Services.LoanService loans) : 
             unpaid.Sum(f => f.Amount),
             returnsToday,
             await db.Users.CountAsync(u => u.IsActive, ct),
-            await db.Categories.CountAsync(c => c.IsActive, ct)));
+            await db.Categories.CountAsync(c => c.IsActive, ct),
+            await db.Reservations.CountAsync(r => r.Status == ReservationStatuses.Waiting, ct),
+            await db.Reservations.CountAsync(r => r.Status == ReservationStatuses.ReadyForPickup, ct)));
     }
 }

@@ -23,7 +23,7 @@
 
     <v-skeleton-loader v-if="loading" type="table" />
     <v-card v-else elevation="0">
-      <v-table density="compact">
+      <div class="overflow-x-auto"><v-table density="compact">
         <thead>
           <tr>
             <th>Mã phiếu</th><th>Đầu sách</th><th>Bản sao</th><th>Ngày đăng ký</th>
@@ -65,7 +65,7 @@
             <td colspan="7" class="text-center py-8 meta">Chưa có phiếu mượn nào ở mục này.</td>
           </tr>
         </tbody>
-      </v-table>
+      </v-table></div>
       <div class="d-flex align-center justify-space-between pa-3">
         <span class="meta">{{ total }} phiếu</span>
         <v-pagination v-if="pages > 1" v-model="page" :length="pages" density="compact" @update:model-value="load" />

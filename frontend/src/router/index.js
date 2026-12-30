@@ -1,32 +1,23 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import LoginView from '../views/LoginView.vue'
-import CatalogView from '../views/CatalogView.vue'
-import BookDetailView from '../views/BookDetailView.vue'
-import ProfileView from '../views/ProfileView.vue'
-import DashboardView from '../views/DashboardView.vue'
-import ManageView from '../views/ManageView.vue'
-import MyLoansView from '../views/MyLoansView.vue'
-import MyFinesView from '../views/MyFinesView.vue'
-import NotificationsView from '../views/NotificationsView.vue'
-import StaffLoansView from '../views/StaffLoansView.vue'
-import StaffReturnsView from '../views/StaffReturnsView.vue'
-import StaffFinesView from '../views/StaffFinesView.vue'
 
 const routes = [
-  { path: '/login', component: LoginView, meta: { guest: true } },
+  { path: '/login', component: () => import('../views/LoginView.vue'), meta: { guest: true } },
   { path: '/', redirect: '/catalog' },
-  { path: '/catalog', component: CatalogView },
-  { path: '/books/:id', component: BookDetailView, props: true },
-  { path: '/profile', component: ProfileView },
-  { path: '/my-loans', component: MyLoansView },
-  { path: '/my-fines', component: MyFinesView },
-  { path: '/notifications', component: NotificationsView },
-  { path: '/dashboard', component: DashboardView, meta: { staff: true } },
-  { path: '/manage', component: ManageView, meta: { staff: true } },
-  { path: '/staff/loans/pending', component: StaffLoansView, props: { mode: 'pending' }, meta: { staff: true } },
-  { path: '/staff/loans', component: StaffLoansView, props: { mode: 'all' }, meta: { staff: true } },
-  { path: '/staff/returns', component: StaffReturnsView, meta: { staff: true } },
-  { path: '/staff/fines', component: StaffFinesView, meta: { staff: true } },
+  { path: '/catalog', component: () => import('../views/CatalogView.vue') },
+  { path: '/books/:id', component: () => import('../views/BookDetailView.vue'), props: true },
+  { path: '/profile', component: () => import('../views/ProfileView.vue') },
+  { path: '/my-loans', component: () => import('../views/MyLoansView.vue') },
+  { path: '/my-fines', component: () => import('../views/MyFinesView.vue') },
+  { path: '/my-reservations', component: () => import('../views/MyReservationsView.vue') },
+  { path: '/notifications', component: () => import('../views/NotificationsView.vue') },
+  { path: '/dashboard', component: () => import('../views/DashboardView.vue'), meta: { staff: true } },
+  { path: '/manage', component: () => import('../views/ManageView.vue'), meta: { staff: true } },
+  { path: '/staff/loans/pending', component: () => import('../views/StaffLoansView.vue'), props: { mode: 'pending' }, meta: { staff: true } },
+  { path: '/staff/loans', component: () => import('../views/StaffLoansView.vue'), props: { mode: 'all' }, meta: { staff: true } },
+  { path: '/staff/returns', component: () => import('../views/StaffReturnsView.vue'), meta: { staff: true } },
+  { path: '/staff/fines', component: () => import('../views/StaffFinesView.vue'), meta: { staff: true } },
+  { path: '/staff/reservations', component: () => import('../views/StaffReservationsView.vue'), meta: { staff: true } },
+  { path: '/staff/readers', component: () => import('../views/ReadersView.vue'), meta: { staff: true } },
 ]
 
 const router = createRouter({ history: createWebHistory(), routes })

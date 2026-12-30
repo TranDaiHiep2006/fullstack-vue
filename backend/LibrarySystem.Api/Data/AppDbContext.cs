@@ -73,6 +73,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.DailyRate).HasPrecision(18, 0);
         });
 
+        b.Entity<Reservation>(e =>
+        {
+            e.HasIndex(x => x.Status);
+            e.HasIndex(x => x.BookId);
+            e.HasOne(x => x.Student).WithMany(u => u.Reservations)
+                .HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.Book).WithMany()
+                .HasForeignKey(x => x.BookId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.BookCopy).WithMany()
+                .HasForeignKey(x => x.BookCopyId).OnDelete(DeleteBehavior.Restrict);
+        });
+
         b.Entity<LoanRule>(e => e.Property(x => x.DailyFine).HasPrecision(18, 0));
     }
 }

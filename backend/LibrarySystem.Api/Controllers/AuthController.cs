@@ -27,7 +27,7 @@ public class AuthController(AppDbContext db, IConfiguration cfg) : ControllerBas
             && (l.Status == LoanStatuses.Borrowed || l.Status == LoanStatuses.ApprovedWaitingPickup || l.Status == LoanStatuses.Overdue));
         var fines = await db.Fines.Where(f => f.StudentId == u.Id && f.Status == FineStatuses.Unpaid).ToListAsync();
         return new UserDto(u.Id, u.Username, u.FullName, u.Email, u.Role, u.ClassCode, u.Faculty, u.Phone,
-            u.CardIssuedAt, u.CardExpiresAt, u.IsActive, active, fines.Count, fines.Sum(f => f.Amount));
+            u.CardIssuedAt, u.CardExpiresAt, u.IsActive, active, fines.Count, fines.Sum(f => f.Amount), u.LockReason);
     }
 
     [HttpPost("login")]

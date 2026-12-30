@@ -140,11 +140,15 @@ public class LoansController(AppDbContext db, LoanService loans) : ControllerBas
         var wasApproved = st == LoanStatuses.ApprovedWaitingPickup;
         loan.Status = LoanStatuses.Cancelled;
         loan.Reason = "Sinh viên hủy đăng ký mượn.";
-        BookCopy? copy = null;
         if (wasApproved && loan.BookCopyId != null)
         {
-            copy = await db.BookCopies.FindAsync(new object[] { loan.BookCopyId.Value }, ct);
-            if (copy != null && copy.Status == CopyStatuses.Reserved) copy.Status = CopyStatuses.Available;
+            //q bosung
+            var copy2 = await db.BookCopies.FindAsync(new object[] { loan.BookCopyId.Value }, ct);
+            if (copy2 != null && copy2.Status == CopyStatuses.Reserved)
+            {
+                var bid = copy2.BookId;
+                await loans.AssignCopyToNextWaitingAsync(bid, copy2, CurrentId(), ct);
+            }
         }
         LoanService.AddAudit(db, CurrentId(), "LoanCancelled", "Loan", loan.Id, $"Sinh viên hủy phiếu {loan.LoanCode}.");
         await db.SaveChangesAsync(ct);
@@ -193,7 +197,7 @@ public class LoansController(AppDbContext db, LoanService loans) : ControllerBas
         }
         // Chặn gia hạn nếu có người đặt trước đầu sách này (dữ liệu reservation nếu có).
         var bookId = loan.BookId ?? loan.BookCopy?.BookId;
-        if (bookId != null && await db.Reservations.AnyAsync(r => r.BookId == bookId.Value && r.Status == "Waiting" && r.StudentId != loan.StudentId, ct))
+        if (bookId != null && await db.Reservations.AnyAsync(r => r.BookId == bookId.Value && (r.Status == ReservationStatuses.Waiting || r.Status == ReservationStatuses.ReadyForPickup) && r.StudentId != loan.StudentId, ct))
         {
             await tx.RollbackAsync(ct);
             return Err(this, "RESERVATION_EXISTS", "Có bạn đọc đang đặt trước đầu sách này — không gia hạn được.");
@@ -295,6 +299,17 @@ public class LoansController(AppDbContext db, LoanService loans) : ControllerBas
             return Err(this, "DUPLICATE_TITLE", "Sinh viên đã có phiếu khác cho đầu sách này.");
         }
 
+        // P3 FIFO: nếu có hàng đặt trước của bạn đọc KHÁC, không duyệt mượn thường — bản sao trống thuộc về người đặt trước đầu tiên.
+        if (await loans.HasOtherActiveReservationAsync(bookId.Value, loan.StudentId, ct))
+        {
+            await tx.RollbackAsync(ct);
+            return Err(this, "RESERVATION_QUEUE_PRIORITY", "Đầu sách đang có lượt đặt trước đang chờ. Bản sao trống phải ưu tiên cho người đặt trước đầu tiên (FIFO) — hãy xử lý ở mục Đặt trước.");
+        }
+        if (await db.Reservations.AnyAsync(r => r.BookId == bookId.Value && r.StudentId == loan.StudentId && r.Status == ReservationStatuses.ReadyForPickup, ct))
+        {
+            await tx.RollbackAsync(ct);
+            return Err(this, "ALREADY_RESERVED_READY", "Sinh viên đã có lượt đặt trước đang chờ lấy sách cho đầu sách này. Hãy dùng chức năng lấy sách từ đặt trước.");
+        }
         var rule = await loans.GetRuleAsync(ct);
         // Gán bản sao: conditional update chống hai thủ thư cùng gán bản sao cuối cùng.
         var copy = await db.BookCopies
@@ -345,11 +360,11 @@ public class LoansController(AppDbContext db, LoanService loans) : ControllerBas
             await tx.RollbackAsync(ct);
             return Err(this, "INVALID_STATE", "Chỉ từ chối được phiếu chờ duyệt hoặc chờ lấy sách.");
         }
-        BookCopy? copy = null;
         if (st == LoanStatuses.ApprovedWaitingPickup && loan.BookCopyId != null)
         {
-            copy = await db.BookCopies.FindAsync(new object[] { loan.BookCopyId.Value }, ct);
-            if (copy != null && copy.Status == CopyStatuses.Reserved) copy.Status = CopyStatuses.Available;
+            var copy2 = await db.BookCopies.FindAsync(new object[] { loan.BookCopyId.Value }, ct);
+            if (copy2 != null && copy2.Status == CopyStatuses.Reserved)
+                await loans.AssignCopyToNextWaitingAsync(copy2.BookId, copy2, CurrentId(), ct);
         }
         loan.Status = LoanStatuses.Rejected;
         loan.Reason = req.Reason.Trim();
@@ -445,12 +460,12 @@ public class LoansController(AppDbContext db, LoanService loans) : ControllerBas
 
         BookCopy? copy = loan.BookCopyId != null
             ? await db.BookCopies.FindAsync(new object[] { loan.BookCopyId.Value }, ct) : null;
+        bool damagedReturn = !string.IsNullOrWhiteSpace(req.Condition)
+            && (req.Condition.Contains("hư", StringComparison.OrdinalIgnoreCase) || req.Condition.Contains("sửa", StringComparison.OrdinalIgnoreCase) || req.Condition.Contains("mất", StringComparison.OrdinalIgnoreCase));
         if (copy != null)
         {
-            copy.Status = !string.IsNullOrWhiteSpace(req.Condition)
-                && (req.Condition.Contains("hư", StringComparison.OrdinalIgnoreCase) || req.Condition.Contains("sửa", StringComparison.OrdinalIgnoreCase) || req.Condition.Contains("mất", StringComparison.OrdinalIgnoreCase))
-                ? CopyStatuses.Repair
-                : CopyStatuses.Available;
+            if (damagedReturn) copy.Status = CopyStatuses.Repair;
+            else { copy.Status = CopyStatuses.Available; await loans.AssignCopyToNextWaitingAsync(copy.BookId, copy, CurrentId(), ct); }
             if (!string.IsNullOrWhiteSpace(req.Condition)) copy.Condition = req.Condition.Trim();
         }
 

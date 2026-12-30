@@ -1,57 +1,85 @@
 <template>
   <div>
-    <h1 class="page-title mb-1">Bảng điều khiển</h1>
-    <div class="meta mb-4">Số liệu thật từ cơ sở dữ liệu — chỉ Thủ thư/Quản trị</div>
+    <h1 class="page-title mb-1">Bảng điều khiển vận hành</h1>
+    <div class="meta mb-4">Ưu tiên việc cần xử lý ngay — số liệu thật từ cơ sở dữ liệu, bấm để mở danh sách đã lọc</div>
     <v-alert v-if="error" type="error" variant="tonal" class="mb-4">{{ error }}</v-alert>
-    <v-skeleton-loader v-if="loading" type="card" />
+    <v-skeleton-loader v-if="loading" type="card@3" />
     <template v-else-if="d">
-      <v-row>
-        <v-col cols="6" md="3" v-for="c in cards" :key="c.t">
-          <v-card elevation="0" class="pa-5" :to="c.to || undefined" hover>
-            <div class="meta d-flex align-center ga-2"><v-icon :color="c.color">{{ c.icon }}</v-icon>{{ c.t }}</div>
-            <div class="text-h5 font-weight-bold mt-2">{{ c.v }}</div>
-            <div v-if="c.hint" class="meta mt-1">{{ c.hint }}</div>
+      <div class="section-title mb-2">Việc khẩn cấp</div>
+      <v-row class="mb-2">
+        <v-col cols="12" sm="6" md="4">
+          <v-card elevation="0" class="pa-4 urgent" @click="$router.push({ path: '/staff/loans', query: { status: 'Overdue' } })">
+            <div class="d-flex align-center justify-space-between"><span class="font-weight-semibold"><v-icon color="error">mdi-alert</v-icon> Phiếu quá hạn</span><v-chip color="error" variant="tonal">{{ d.OverdueLoans }}</v-chip></div>
+            <div class="meta mt-1">Cần nhắc trả sách và xử lý phạt. Bấm để xem danh sách quá hạn.</div>
+          </v-card>
+        </v-col>
+        <v-col cols="12" sm="6" md="4">
+          <v-card elevation="0" class="pa-4 urgent" @click="$router.push('/staff/fines')">
+            <div class="d-flex align-center justify-space-between"><span class="font-weight-semibold"><v-icon color="error">mdi-cash</v-icon> Phạt chưa đóng</span><v-chip color="error" variant="tonal">{{ d.UnpaidFines }} khoản</v-chip></div>
+            <div class="meta mt-1">Tổng {{ fmtMoney(d.UnpaidFineAmount) }} — mở Quản lý phạt để thu/miễn.</div>
+          </v-card>
+        </v-col>
+        <v-col cols="12" sm="6" md="4">
+          <v-card elevation="0" class="pa-4 urgent" @click="$router.push('/staff/reservations')">
+            <div class="d-flex align-center justify-space-between"><span class="font-weight-semibold"><v-icon color="info">mdi-bookmark-multiple-outline</v-icon> Đặt trước chờ lấy</span><v-chip color="info" variant="tonal">{{ d.ReadyReservations || 0 }}</v-chip></div>
+            <div class="meta mt-1">Lượt đặt trước đã có sách, chờ sinh viên đến lấy (có hạn lấy).</div>
           </v-card>
         </v-col>
       </v-row>
-
-      <v-row class="mt-2">
-        <v-col cols="12" md="6">
-          <v-card elevation="0" class="pa-5">
-            <div class="section-title mb-3">Việc cần xử lý ngay</div>
-            <v-list density="compact">
-              <v-list-item prepend-icon="mdi-clock-outline" title="Chờ duyệt đăng ký mượn" :to="{ path: '/staff/loans/pending' }" append-icon="mdi-chevron-right">
-                <template #append><v-chip color="warning" variant="tonal">{{ d.PendingApprovals }}</v-chip></template>
-              </v-list-item>
-              <v-list-item prepend-icon="mdi-book-open-variant" title="Chờ lấy sách (48h sau duyệt)" :to="{ path: '/staff/loans/pending' }" append-icon="mdi-chevron-right">
-                <template #append><v-chip color="info" variant="tonal">{{ d.ApprovedWaitingPickup }}</v-chip></template>
-              </v-list-item>
-              <v-list-item prepend-icon="mdi-alert" title="Phiếu quá hạn" :to="{ path: '/staff/loans', query: { status: 'Overdue' } }" append-icon="mdi-chevron-right">
-                <template #append><v-chip color="error" variant="tonal">{{ d.OverdueLoans }}</v-chip></template>
-              </v-list-item>
-              <v-list-item prepend-icon="mdi-cash" title="Phạt chưa đóng" to="/staff/fines" append-icon="mdi-chevron-right">
-                <template #append><v-chip color="error" variant="tonal">{{ d.UnpaidFines }} khoản • {{ fmtMoney(d.UnpaidFineAmount) }}</v-chip></template>
-              </v-list-item>
-              <v-list-item prepend-icon="mdi-barcode-scan" title="Xử lý trả sách hôm nay" to="/staff/returns" append-icon="mdi-chevron-right">
-                <template #append><v-chip color="success" variant="tonal">{{ d.ReturnsToday }} lượt</v-chip></template>
-              </v-list-item>
-            </v-list>
+      <div class="section-title mb-2 mt-2">Hàng chờ xử lý</div>
+      <v-row class="mb-2">
+        <v-col cols="6" md="3">
+          <v-card elevation="0" class="pa-4" :to="{ path: '/staff/loans/pending' }" hover>
+            <div class="meta"><v-icon color="warning">mdi-clock-outline</v-icon> Chờ duyệt đăng ký</div>
+            <div class="text-h5 font-weight-bold mt-1">{{ d.PendingApprovals }}</div>
           </v-card>
         </v-col>
-        <v-col cols="12" md="6">
+        <v-col cols="6" md="3">
+          <v-card elevation="0" class="pa-4" :to="{ path: '/staff/loans/pending', query: { tab: 'ApprovedWaitingPickup' } }" hover>
+            <div class="meta"><v-icon color="info">mdi-book-clock-outline</v-icon> Chờ lấy sách</div>
+            <div class="text-h5 font-weight-bold mt-1">{{ d.ApprovedWaitingPickup }}</div>
+          </v-card>
+        </v-col>
+        <v-col cols="6" md="3">
+          <v-card elevation="0" class="pa-4" :to="'/staff/reservations'" hover>
+            <div class="meta"><v-icon color="warning">mdi-bookmark-outline</v-icon> Đặt trước đang chờ</div>
+            <div class="text-h5 font-weight-bold mt-1">{{ d.WaitingReservations || 0 }}</div>
+          </v-card>
+        </v-col>
+        <v-col cols="6" md="3">
+          <v-card elevation="0" class="pa-4" :to="'/staff/returns'" hover>
+            <div class="meta"><v-icon color="success">mdi-barcode-scan</v-icon> Đã trả hôm nay</div>
+            <div class="text-h5 font-weight-bold mt-1">{{ d.ReturnsToday }}</div>
+          </v-card>
+        </v-col>
+      </v-row>
+      <v-row>
+        <v-col cols="12" md="7">
           <v-card elevation="0" class="pa-5">
-            <div class="section-title mb-3">Quy tắc mượn hiện hành (LoanRule)</div>
-            <v-table density="compact">
+            <div class="section-title mb-3">Tình hình kho sách</div>
+            <v-table density="compact" class="no-min-table">
               <tbody>
-                <tr><td class="meta">Số cuốn tối đa</td><td class="font-weight-medium">{{ rule.MaxBooks }} cuốn</td></tr>
-                <tr><td class="meta">Hạn mượn</td><td class="font-weight-medium">{{ rule.LoanDays }} ngày</td></tr>
-                <tr><td class="meta">Gia hạn</td><td class="font-weight-medium">{{ rule.MaxRenewals }} lần × +{{ rule.RenewalDays }} ngày</td></tr>
-                <tr><td class="meta">Cửa sổ lấy sách</td><td class="font-weight-medium">{{ rule.PickupWindowHours }} giờ sau duyệt</td></tr>
-                <tr><td class="meta">Phạt quá hạn</td><td class="font-weight-medium">{{ fmtMoney(rule.DailyFine) }} / ngày / cuốn</td></tr>
-                <tr><td class="meta">Chặn mượn mới</td><td class="font-weight-medium">Khi quá hạn: {{ rule.BlockOnOverdue ? 'Có' : 'Không' }} • Phạt chưa đóng: {{ rule.BlockOnUnpaidFine ? 'Có' : 'Không' }}</td></tr>
+                <tr><td class="meta" style="width:45%">Đầu sách đang lưu hành</td><td class="font-weight-medium"><v-btn variant="text" size="small" to="/manage">{{ d.TotalTitles }} đầu sách</v-btn></td></tr>
+                <tr><td class="meta">Bản sao vật lý</td><td class="font-weight-medium">{{ d.TotalCopies }} bản — {{ d.AvailableCopies }} bản còn trên kệ</td></tr>
+                <tr><td class="meta">Đang mượn</td><td><v-btn variant="text" size="small" to="/staff/loans">{{ d.ActiveLoans }} phiếu</v-btn></td></tr>
+                <tr><td class="meta">Bạn đọc đang hoạt động</td><td><v-btn variant="text" size="small" to="/staff/readers">{{ d.TotalUsers }} tài khoản</v-btn></td></tr>
               </tbody>
             </v-table>
-            <div class="meta mt-2">Mọi ngưỡng đều đọc từ bảng LoanRule trong cơ sở dữ liệu.</div>
+          </v-card>
+        </v-col>
+        <v-col cols="12" md="5">
+          <v-card elevation="0" class="pa-5">
+            <div class="section-title mb-3">Quy tắc mượn hiện hành</div>
+            <v-table density="compact" class="no-min-table">
+              <tbody>
+                <tr><td class="meta">Số cuốn tối đa</td><td class="font-weight-medium">{{ rule.MaxBooks }} cuốn</td></tr>
+                <tr><td class="meta">Hạn mượn / Gia hạn</td><td class="font-weight-medium">{{ rule.LoanDays }} ngày · {{ rule.MaxRenewals }} lần +{{ rule.RenewalDays }} ngày</td></tr>
+                <tr><td class="meta">Cửa sổ lấy sách</td><td class="font-weight-medium">{{ rule.PickupWindowHours }} giờ</td></tr>
+                <tr><td class="meta">Phạt quá hạn</td><td class="font-weight-medium">{{ fmtMoney(rule.DailyFine) }} / ngày / cuốn</td></tr>
+                <tr><td class="meta">Chặn mượn mới</td><td class="font-weight-medium">Quá hạn: {{ rule.BlockOnOverdue ? 'Có' : 'Không' }} · Phạt chưa đóng: {{ rule.BlockOnUnpaidFine ? 'Có' : 'Không' }}</td></tr>
+              </tbody>
+            </v-table>
+            <div class="meta mt-2">Mọi ngưỡng đọc từ bảng LoanRule — sửa ở cơ sở dữ liệu sẽ áp dụng ngay cho nghiệp vụ.</div>
           </v-card>
         </v-col>
       </v-row>
@@ -60,32 +88,20 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, onMounted } from 'vue'
 import { api, errMsg, fmtMoney } from '../api/http'
-
 const d = ref(null)
 const rule = ref({ MaxBooks: 5, LoanDays: 14, RenewalDays: 7, MaxRenewals: 1, PickupWindowHours: 48, DailyFine: 5000, BlockOnOverdue: true, BlockOnUnpaidFine: true })
 const loading = ref(true)
 const error = ref('')
-
-const cards = computed(() => (d.value ? [
-  { t: 'Đầu sách', v: d.value.TotalTitles, icon: 'mdi-bookshelf', color: 'success' },
-  { t: 'Bản sao vật lý', v: d.value.TotalCopies, icon: 'mdi-book-multiple', color: 'primary', hint: `${d.value.AvailableCopies} bản còn trên kệ` },
-  { t: 'Đang mượn', v: d.value.ActiveLoans, icon: 'mdi-book-open', color: 'primary', to: '/staff/loans' },
-  { t: 'Chờ duyệt', v: d.value.PendingApprovals, icon: 'mdi-clock-outline', color: 'warning', to: '/staff/loans/pending' },
-  { t: 'Chờ lấy sách', v: d.value.ApprovedWaitingPickup, icon: 'mdi-book-clock-outline', color: 'info', to: '/staff/loans/pending' },
-  { t: 'Quá hạn', v: d.value.OverdueLoans, icon: 'mdi-alert', color: 'error', to: '/staff/loans' },
-  { t: 'Phạt chưa đóng', v: `${d.value.UnpaidFines} khoản`, icon: 'mdi-cash', color: 'error', hint: fmtMoney(d.value.UnpaidFineAmount), to: '/staff/fines' },
-  { t: 'Trả sách hôm nay', v: d.value.ReturnsToday, icon: 'mdi-barcode-scan', color: 'success', to: '/staff/returns' },
-] : []))
-
 onMounted(async () => {
   try {
     d.value = (await api.get('/dashboard/summary')).data
-  } catch (e) {
-    error.value = errMsg(e)
-  } finally {
-    loading.value = false
-  }
+    try { rule.value = (await api.get('/dashboard/loan-rule')).data } catch { /* giữ mặc định hiển thị, server vẫn tính */ }
+  } catch (e) { error.value = errMsg(e) } finally { loading.value = false }
 })
 </script>
+<style scoped>
+.urgent { cursor: pointer; border-left: 4px solid #dc2626 !important; }
+.urgent:hover { background: #fef2f2; }
+</style>

@@ -34,7 +34,7 @@
             <template #prepend><BookCover :book="b" :size="56" /></template>
             <v-list-item-title class="font-weight-semibold">{{ b.Title }}</v-list-item-title>
             <v-list-item-subtitle>{{ b.Author }} • {{ b.Publisher || '—' }} ({{ b.PublicationYear || '—' }}) • <span class="mono">ISBN {{ b.Isbn }}</span></v-list-item-subtitle>
-            <div class="meta mt-1">{{ b.CategoryName }} • Kệ {{ b.ShelfLocation || '—' }} • {{ b.TotalCopies }} bản, còn {{ b.AvailableCopies }} bản</div>
+            <div class="meta mt-1">{{ b.CategoryName }} • Kệ {{ b.ShelfLocation || '—' }} • {{ b.TotalCopies }} bản, còn {{ b.AvailableCopies }} bản<span v-if="b.ReservationCount"> • {{ b.ReservationCount }} lượt đặt trước</span></div>
             <template #append>
               <v-chip :color="b.IsAvailable ? 'success' : 'error'" variant="tonal" size="small">{{ b.IsAvailable ? 'Còn sách' : 'Hết sách' }}</v-chip>
             </template>

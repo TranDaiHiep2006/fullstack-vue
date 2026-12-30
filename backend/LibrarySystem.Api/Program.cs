@@ -17,6 +17,7 @@ if (string.IsNullOrWhiteSpace(conn))
 }
 builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlServer(conn));
 builder.Services.AddScoped<LoanService>();
+builder.Services.AddScoped<ReservationService>();
 builder.Services.AddControllers().AddJsonOptions(o => o.JsonSerializerOptions.PropertyNamingPolicy = null);
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(o =>
@@ -25,7 +26,7 @@ builder.Services.AddSwaggerGen(o =>
     {
         Title = "Library System API",
         Version = "v1",
-        Description = "Thư viện Đại học Đại Nam — P2 borrowing, return and fine workflow",
+        Description = "Thư viện Đại học Đại Nam — P3 reservations, reader management, borrowing and fines",
     });
     o.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {

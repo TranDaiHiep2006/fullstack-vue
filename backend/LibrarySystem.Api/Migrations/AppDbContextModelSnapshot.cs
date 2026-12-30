@@ -415,6 +415,9 @@ namespace LibrarySystem.Api.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("BookCopyId")
+                        .HasColumnType("int");
+
                     b.Property<int>("BookId")
                         .HasColumnType("int");
 
@@ -424,22 +427,37 @@ namespace LibrarySystem.Api.Migrations
                     b.Property<DateTime?>("ExpiryDate")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("FulfilledAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("LoanId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("PickupDeadline")
+                        .HasColumnType("datetime2");
+
                     b.Property<int>("QueuePosition")
                         .HasColumnType("int");
 
+                    b.Property<string>("Reason")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("Status")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(450)");
 
                     b.Property<int>("StudentId")
                         .HasColumnType("int");
 
-                    b.Property<int?>("UserId")
-                        .HasColumnType("int");
-
                     b.HasKey("Id");
 
-                    b.HasIndex("UserId");
+                    b.HasIndex("BookCopyId");
+
+                    b.HasIndex("BookId");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("StudentId");
 
                     b.ToTable("Reservations");
                 });
@@ -477,6 +495,9 @@ namespace LibrarySystem.Api.Migrations
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
+
+                    b.Property<string>("LockReason")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("PasswordHash")
                         .IsRequired()
@@ -584,9 +605,28 @@ namespace LibrarySystem.Api.Migrations
 
             modelBuilder.Entity("LibrarySystem.Api.Models.Reservation", b =>
                 {
-                    b.HasOne("LibrarySystem.Api.Models.User", null)
+                    b.HasOne("LibrarySystem.Api.Models.BookCopy", "BookCopy")
+                        .WithMany()
+                        .HasForeignKey("BookCopyId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("LibrarySystem.Api.Models.Book", "Book")
+                        .WithMany()
+                        .HasForeignKey("BookId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LibrarySystem.Api.Models.User", "Student")
                         .WithMany("Reservations")
-                        .HasForeignKey("UserId");
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Book");
+
+                    b.Navigation("BookCopy");
+
+                    b.Navigation("Student");
                 });
 
             modelBuilder.Entity("LibrarySystem.Api.Models.Book", b =>

@@ -51,6 +51,7 @@ public class User
     public DateTime? CardIssuedAt { get; set; }
     public DateTime? CardExpiresAt { get; set; }
     public bool IsActive { get; set; } = true;
+    public string? LockReason { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
@@ -160,15 +161,35 @@ public class Fine
     public string? Note { get; set; }
 }
 
+public static class ReservationStatuses
+{
+    public const string Waiting = "Waiting";
+    public const string ReadyForPickup = "ReadyForPickup";
+    public const string Fulfilled = "Fulfilled";
+    public const string Cancelled = "Cancelled";
+    public const string Expired = "Expired";
+    public static readonly string[] Active = { Waiting, ReadyForPickup };
+}
+
 public class Reservation
 {
     public int Id { get; set; }
     public int StudentId { get; set; }
+    public User? Student { get; set; }
     public int BookId { get; set; }
+    public Book? Book { get; set; }
+    // Bản sao được giữ cho lượt đặt trước khi sách về (ReadyForPickup); null khi đang Waiting.
+    public int? BookCopyId { get; set; }
+    public BookCopy? BookCopy { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    // Hạn lấy sách khi ReadyForPickup (= PickupDeadline); giữ tên cũ ExpiryDate để tương thích seed P1.
     public DateTime? ExpiryDate { get; set; }
+    public DateTime? PickupDeadline { get; set; }
+    public DateTime? FulfilledAt { get; set; }
+    public int? LoanId { get; set; }
+    public string? Reason { get; set; }
     public int QueuePosition { get; set; } = 1;
-    public string Status { get; set; } = "Waiting";
+    public string Status { get; set; } = ReservationStatuses.Waiting;
 }
 
 public class Notification

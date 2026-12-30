@@ -15,6 +15,10 @@
           <div class="mt-4 d-flex ga-2 flex-wrap">
             <v-btn variant="outlined" to="/my-loans" prepend-icon="mdi-book-plus">Phiếu mượn</v-btn>
             <v-btn variant="outlined" to="/my-fines" prepend-icon="mdi-cash">Phạt của tôi</v-btn>
+            <v-btn variant="outlined" to="/my-reservations" prepend-icon="mdi-bookmark-outline">Đặt trước của tôi</v-btn>
+            <v-btn variant="outlined" prepend-icon="mdi-lock-reset" @click="pwDialog = true">Đổi mật khẩu</v-btn>
+            <v-btn variant="outlined" to="/my-reservations" prepend-icon="mdi-bookmark-outline">Đặt trước của tôi</v-btn>
+            <v-btn variant="outlined" prepend-icon="mdi-lock-reset" @click="pwDialog = true">Đổi mật khẩu</v-btn>
           </div>
         </v-col>
         <v-col md="8">
@@ -59,17 +63,45 @@
       </v-row>
     </v-card>
   </div>
-</template>
+<v-dialog v-model="pwDialog" max-width="460">
+      <v-card>
+        <v-card-title>Đổi mật khẩu</v-card-title>
+        <v-card-text>
+          <v-alert v-if="pwError" type="error" variant="tonal" class="mb-3">{{ pwError }}</v-alert>
+          <v-alert v-if="pwMsg" type="success" variant="tonal" class="mb-3">{{ pwMsg }}</v-alert>
+          <v-text-field v-model="pw.current" label="Mật khẩu hiện tại" type="password" class="mb-2" />
+          <v-text-field v-model="pw.next" label="Mật khẩu mới (ít nhất 6 ký tự)" type="password" class="mb-2" />
+          <v-text-field v-model="pw.confirm" label="Nhập lại mật khẩu mới" type="password" />
+        </v-card-text>
+        <v-card-actions><v-spacer /><v-btn variant="text" @click="pwDialog=false">Đóng</v-btn><v-btn color="primary" :disabled="!pw.current || pw.next.length<6 || pw.next!==pw.confirm" :loading="pwBusy" @click="submitPw">Đổi mật khẩu</v-btn></v-card-actions>
+      </v-card>
+    </v-dialog>
+  <v-dialog v-model="pwDialog" max-width="460">
+      <v-card>
+        <v-card-title>Đổi mật khẩu</v-card-title>
+        <v-card-text>
+          <v-alert v-if="pwError" type="error" variant="tonal" class="mb-3">{{ pwError }}</v-alert>
+          <v-alert v-if="pwMsg" type="success" variant="tonal" class="mb-3">{{ pwMsg }}</v-alert>
+          <v-text-field v-model="pw.current" label="Mật khẩu hiện tại" type="password" class="mb-2" />
+          <v-text-field v-model="pw.next" label="Mật khẩu mới (ít nhất 6 ký tự)" type="password" class="mb-2" />
+          <v-text-field v-model="pw.confirm" label="Nhập lại mật khẩu mới" type="password" />
+        </v-card-text>
+        <v-card-actions><v-spacer /><v-btn variant="text" @click="pwDialog=false">Đóng</v-btn><v-btn color="primary" :disabled="!pw.current || pw.next.length<6 || pw.next!==pw.confirm" :loading="pwBusy" @click="submitPw">Đổi mật khẩu</v-btn></v-card-actions>
+      </v-card>
+    </v-dialog>
+  </template>
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useAuth } from '../stores/auth'
-import { errMsg, fmtDate, fmtMoney } from '../api/http'
+import { errMsg, fmtDate, fmtMoney, roleLabel } from '../api/http'
 
 const auth = useAuth()
 const u = ref(null)
 const loading = ref(true)
 const error = ref('')
+const pwDialog = ref(false); const pwBusy = ref(false); const pwError = ref(''); const pwMsg = ref(''); const pw = ref({ current:'', next:'', confirm:'' })
+async function submitPw(){ pwBusy.value=true; pwError.value=''; pwMsg.value=''; try { const { api } = await import('../api/http'); await api.post('/auth/change-password', { CurrentPassword: pw.value.current, NewPassword: pw.value.next }); pwMsg.value='Đổi mật khẩu thành công.'; pw.value={current:'',next:'',confirm:''} } catch(e){ pwError.value = errMsg(e) } finally { pwBusy.value=false } }
 const initials = computed(() => (u.value ? u.value.FullName.trim().split(/\s+/).slice(-2).map((x) => x[0]).join('').toUpperCase() : ''))
 const fields = computed(() => (u.value ? [
   { k: 'Mã sinh viên', v: u.value.Username },
@@ -77,7 +109,7 @@ const fields = computed(() => (u.value ? [
   { k: 'Khoa', v: u.value.Faculty || '—' },
   { k: 'Email', v: u.value.Email },
   { k: 'Điện thoại', v: u.value.Phone || '—' },
-  { k: 'Vai trò', v: u.value.Role },
+  { k: 'Vai trò', v: roleLabel(u.value.Role) },
   { k: 'Ngày cấp thẻ', v: fmtDate(u.value.CardIssuedAt) },
   { k: 'Ngày hết hạn thẻ', v: fmtDate(u.value.CardExpiresAt) },
 ] : []))

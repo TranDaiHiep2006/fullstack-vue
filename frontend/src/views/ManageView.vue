@@ -26,7 +26,7 @@
     </v-card>
 
     <v-card elevation="0">
-      <v-table density="compact">
+      <div class="overflow-x-auto"><v-table density="compact">
         <thead>
           <tr>
             <th style="width:44%">Đầu sách</th><th>ISBN</th><th>Kệ</th><th>Bản sao</th><th>Trạng thái</th><th class="text-right">Thao tác</th>
@@ -55,7 +55,7 @@
           </tr>
           <tr v-if="!items.length"><td colspan="6" class="text-center py-8 meta">Không có đầu sách nào khớp bộ lọc.</td></tr>
         </tbody>
-      </v-table>
+      </v-table></div>
       <div class="d-flex align-center justify-space-between pa-3">
         <span class="meta">{{ total }} đầu sách</span>
         <v-pagination v-if="pages > 1" v-model="q.page" :length="pages" density="compact" @update:model-value="load" />
@@ -168,7 +168,10 @@ const msg = ref('')
 const saving = ref(false)
 const q = reactive({ keyword: '', categoryId: null, availability: null, sort: 'title', page: 1, pageSize: 12 })
 const langs = ['Tiếng Việt', 'Tiếng Anh', 'Tiếng Nhật', 'Tiếng Hàn', 'Tiếng Trung']
-const copyStatuses = ['Available', 'Borrowed', 'Reserved', 'Repair', 'Lost', 'Damaged', 'Withdrawn']
+const copyStatuses = [
+  { title: 'Còn sách', value: 'Available' }, { title: 'Đã mượn', value: 'Borrowed' }, { title: 'Đã đặt trước', value: 'Reserved' },
+  { title: 'Đang sửa', value: 'Repair' }, { title: 'Đã mất', value: 'Lost' }, { title: 'Hư hỏng', value: 'Damaged' }, { title: 'Đã rút khỏi kệ', value: 'Withdrawn' },
+]
 const availItems = [
   { title: 'Còn sách', value: 'available' },
   { title: 'Hết sách', value: 'unavailable' },

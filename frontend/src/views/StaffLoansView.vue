@@ -25,14 +25,14 @@
         <v-col cols="6" md="2" v-if="mode !== 'pending'">
           <v-checkbox v-model="overdueOnly" label="Chỉ quá hạn" density="compact" @update:model-value="() => { page = 1; load() }" />
         </v-col>
-        <v-col cols="6" md="2"><v-text-field v-model="from" label="Từ ngày" type="date" @update:model-value="() => { page = 1; load() }" /></v-col>
-        <v-col cols="6" md="2"><v-text-field v-model="to" label="Đến ngày" type="date" @update:model-value="() => { page = 1; load() }" /></v-col>
+        <v-col cols="6" md="2"><VnDateInput v-model="from" label="Từ ngày (dd/MM/yyyy)" @update:model-value="() => { page = 1; load() }" /></v-col>
+        <v-col cols="6" md="2"><VnDateInput v-model="to" label="Đến ngày (dd/MM/yyyy)" @update:model-value="() => { page = 1; load() }" /></v-col>
       </v-row>
     </v-card>
 
     <v-skeleton-loader v-if="loading" type="table" />
     <v-card v-else elevation="0">
-      <v-table density="compact">
+      <div class="overflow-x-auto"><v-table density="compact">
         <thead>
           <tr><th>Mã phiếu</th><th>Sinh viên</th><th>Đầu sách</th><th>Bản sao</th><th>Ngày đăng ký</th><th>Hạn</th><th>Trạng thái</th><th class="text-right">Thao tác</th></tr>
         </thead>
@@ -70,7 +70,7 @@
           </tr>
           <tr v-if="!items.length"><td colspan="8" class="text-center py-8 meta">Không có phiếu nào khớp bộ lọc.</td></tr>
         </tbody>
-      </v-table>
+      </v-table></div>
       <div class="d-flex align-center justify-space-between pa-3">
         <span class="meta">{{ total }} phiếu</span>
         <v-pagination v-if="pages > 1" v-model="page" :length="pages" density="compact" @update:model-value="load" />
@@ -96,8 +96,10 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { api, errMsg, fmtDate, fmtDateTime } from '../api/http'
+import { useRoute } from 'vue-router'
+import { api, errMsg, fmtDate, fmtDateTime, loanStatusLabel } from '../api/http'
 import StatusChip from '../components/StatusChip.vue'
+import VnDateInput from '../components/VnDateInput.vue'
 
 const props = defineProps({ mode: { type: String, default: 'all' } })
 const items = ref([])
@@ -109,7 +111,8 @@ const statusFilter = ref(null)
 const from = ref('')
 const to = ref('')
 const overdueOnly = ref(false)
-const queueTab = ref('PendingApproval')
+const route = useRoute()
+const queueTab = ref(route.query.tab || 'PendingApproval')
 const loading = ref(false)
 const busy = ref(false)
 const error = ref('')

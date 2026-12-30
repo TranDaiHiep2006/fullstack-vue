@@ -50,6 +50,17 @@ public class LoanService(AppDbContext db)
     public async Task<int> ActiveCountAsync(int studentId, CancellationToken ct = default)
         => await db.Loans.CountAsync(l => l.StudentId == studentId && ActiveStatuses.Contains(l.Status), ct);
 
+    /// <summary>Quota P3: active loans + reservations already ReadyForPickup (cuốn sắp thành phiếu mượn) tính vào hạn mức. Waiting chưa tính vì chưa giữ bản sao.</summary>
+    public async Task<int> ReadyReservationCountAsync(int studentId, CancellationToken ct = default)
+        => await db.Reservations.CountAsync(r => r.StudentId == studentId && r.Status == ReservationStatuses.ReadyForPickup, ct);
+
+    public async Task<int> QuotaCountAsync(int studentId, CancellationToken ct = default)
+        => await ActiveCountAsync(studentId, ct) + await ReadyReservationCountAsync(studentId, ct);
+
+    public async Task<bool> HasOtherActiveReservationAsync(int bookId, int excludeStudentId, CancellationToken ct = default)
+        => await db.Reservations.AnyAsync(r => r.BookId == bookId && r.StudentId != excludeStudentId
+            && (r.Status == ReservationStatuses.Waiting || r.Status == ReservationStatuses.ReadyForPickup), ct);
+
     public async Task<bool> HasOverdueAsync(int studentId, CancellationToken ct = default)
     {
         var today = VnToday();
@@ -78,9 +89,10 @@ public class LoanService(AppDbContext db)
             cardOk ? null : $"Thẻ hết hạn ngày {student?.CardExpiresAt:dd/MM/yyyy}."));
 
         var activeCount = await ActiveCountAsync(studentId, ct);
-        bool quotaOk = activeCount < rule.MaxBooks;
-        checks.Add(new("QUOTA", $"Chưa vượt giới hạn {rule.MaxBooks} cuốn (đang có {activeCount})", quotaOk,
-            quotaOk ? null : $"Bạn đang giữ {activeCount} phiếu — đã đạt giới hạn {rule.MaxBooks} cuốn."));
+        var quotaCount = activeCount + await ReadyReservationCountAsync(studentId, ct);
+        bool quotaOk = quotaCount < rule.MaxBooks;
+        checks.Add(new("QUOTA", $"Chưa vượt giới hạn {rule.MaxBooks} cuốn (đang có {quotaCount} cuốn tính quota)", quotaOk,
+            quotaOk ? null : $"Bạn đang giữ {quotaCount} cuốn tính quota (phiếu mượn + đặt trước đã có sách chờ lấy) — đã đạt giới hạn {rule.MaxBooks} cuốn."));
 
         bool hasOverdue = await HasOverdueAsync(studentId, ct);
         bool overdueOk = !(rule.BlockOnOverdue && hasOverdue);
@@ -107,7 +119,13 @@ public class LoanService(AppDbContext db)
 
         bool hasCopy = bookOk && await db.BookCopies.AnyAsync(c => c.BookId == bookId && c.Status == CopyStatuses.Available, ct);
         checks.Add(new("HAS_AVAILABLE_COPY", "Còn bản sao trống", hasCopy,
-            hasCopy ? null : "Hiện không còn bản sao trống. Khi có sách trả về bạn có thể đăng ký đặt trước (phase sau)."));
+            hasCopy ? null : "Hiện không còn bản sao trống — đầu sách này đang hết sách, bạn có thể đặt trước."));
+        bool queueOk = !(await HasOtherActiveReservationAsync(bookId, studentId, ct));
+        // Nếu chính sinh viên đang có ReadyForPickup thì không đăng ký mượn thường trùng đầu sách nữa.
+        bool ownReady = await db.Reservations.AnyAsync(r => r.BookId == bookId && r.StudentId == studentId && r.Status == ReservationStatuses.ReadyForPickup, ct);
+        if (ownReady) queueOk = false;
+        checks.Add(new("QUEUE_PRIORITY", "Không tranh hàng chờ đặt trước của bạn đọc khác", queueOk,
+            queueOk ? null : (ownReady ? "Bạn đã có lượt đặt trước đang chờ lấy sách cho đầu sách này — hãy đến quầy lấy sách thay vì đăng ký mượn mới." : "Đầu sách đang có bạn đọc đặt trước xếp hàng. Bản sao trống sẽ ưu tiên cho người đặt trước đầu tiên (FIFO), nên bạn chưa đăng ký mượn thường được.")));
 
         return new EligibilityDto(
             Eligible: checks.All(c => c.Passed),
@@ -139,9 +157,61 @@ public class LoanService(AppDbContext db)
                 $"Phiếu {loan.LoanCode} đã quá thời hạn lấy sách nên đã bị hủy và bản sao được trả về kệ.", "Loan", loan.Id);
             AddAudit(db, 0, "PickupExpired", "Loan", loan.Id, $"Tự động hủy {loan.LoanCode} do quá hạn lấy sách.");
         }
-        foreach (var copy in copies.Where(c => c.Status == CopyStatuses.Reserved)) copy.Status = CopyStatuses.Available;
+        foreach (var copy in copies.Where(c => c.Status == CopyStatuses.Reserved))
+        {
+            // Ưu tiên FIFO: có người Waiting thì gán cho người đầu hàng, không thì về kệ.
+            await AssignCopyToNextWaitingAsync(copy.BookId, copy, 0, ct);
+        }
+        await db.SaveChangesAsync(ct);
+        await RefreshQueuePositionsAsync(ct);
         await db.SaveChangesAsync(ct);
         return expired.Count;
+    }
+
+
+    /// <summary>Khi một bản sao trống/về kệ: gán cho lượt Waiting đầu tiên (FIFO) hoặc trả về Available. Không tự SaveChanges — caller chịu trách nhiệm trong transaction.</summary>
+    public async Task<Reservation?> AssignCopyToNextWaitingAsync(int bookId, BookCopy copy, int actorId, CancellationToken ct = default)
+    {
+        if (copy.Status == CopyStatuses.Repair || copy.Status == CopyStatuses.Lost || copy.Status == CopyStatuses.Damaged || copy.Status == CopyStatuses.Withdrawn || copy.Status == CopyStatuses.Borrowed)
+            return null;
+        var next = await db.Reservations
+            .Where(r => r.BookId == bookId && r.Status == ReservationStatuses.Waiting)
+            .OrderBy(r => r.CreatedAt).ThenBy(r => r.Id)
+            .FirstOrDefaultAsync(ct);
+        if (next == null) { copy.Status = CopyStatuses.Available; next = null; return null; }
+        var rule = await GetRuleAsync(ct);
+        var now = DateTime.UtcNow;
+        copy.Status = CopyStatuses.Reserved;
+        next.Status = ReservationStatuses.ReadyForPickup;
+        next.BookCopyId = copy.Id;
+        next.PickupDeadline = now.AddHours(rule.PickupWindowHours);
+        next.ExpiryDate = next.PickupDeadline;
+        var bookTitle = next.Book?.Title ?? (await db.Books.FindAsync(new object[] { bookId }, ct))?.Title ?? "";
+        AddNotification(db, next.StudentId, "ReservationReady", "Sách đặt trước đã có — mời đến lấy",
+            $"Đầu sách “{bookTitle}” đã có bản sao {copy.CopyCode} dành cho bạn. Hạn lấy: {next.PickupDeadline:dd/MM/yyyy HH:mm}. Quá hạn này đặt trước sẽ bị hủy và chuyển cho bạn đọc tiếp theo.", "Reservation", next.Id);
+        AddAudit(db, actorId, "ReservationReady", "Reservation", next.Id, $"Bản sao {copy.CopyCode} được gán cho lượt đặt trước #{next.Id}, hạn lấy {next.PickupDeadline:dd/MM/yyyy HH:mm}.");
+        return next;
+    }
+
+    public async Task<int> AssignAvailableCopiesToQueueAsync(int bookId, int actorId, CancellationToken ct = default)
+    {
+        var copies = await db.BookCopies.Where(c => c.BookId == bookId && c.Status == CopyStatuses.Available).OrderBy(c => c.Id).ToListAsync(ct);
+        int n = 0;
+        foreach (var copy in copies) { if (await AssignCopyToNextWaitingAsync(bookId, copy, actorId, ct) != null) n++; }
+        return n;
+    }
+
+    /// <summary>Đánh lại QueuePosition (1-based theo CreatedAt) cho các lượt Waiting/Ready của mọi đầu sách có thay đổi.</summary>
+    public async Task RefreshQueuePositionsAsync(CancellationToken ct = default)
+    {
+        var actives = await db.Reservations
+            .Where(r => r.Status == ReservationStatuses.Waiting || r.Status == ReservationStatuses.ReadyForPickup)
+            .OrderBy(r => r.BookId).ThenBy(r => r.CreatedAt).ThenBy(r => r.Id).ToListAsync(ct);
+        foreach (var grp in actives.GroupBy(r => r.BookId))
+        {
+            int pos = 1;
+            foreach (var r in grp) r.QueuePosition = pos++;
+        }
     }
 
     public static void AddNotification(AppDbContext db, int userId, string type, string title, string message, string? relatedEntity = null, int? relatedId = null)

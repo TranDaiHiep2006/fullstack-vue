@@ -1,4 +1,4 @@
-# API (P2)
+# API (P3, gồm P2)
 
 Base: `http://localhost:5080/api` · Auth: JWT Bearer · JSON PascalCase · Lỗi: `{code, message, details}` (message tiếng Việt an toàn, không lộ exception).
 
@@ -36,4 +36,34 @@ Ví dụ đăng ký:
 POST /api/loans/register
 {"BookId": 8, "Note": "Cần cho môn học"}
 → 201 {"Id":6,"LoanCode":"PM202612001","Status":"PendingApproval","CopyCode":null,...}
+```
+
+## P3 — Reservations (Student + Librarian/Admin)
+- `GET /reservations/eligibility?bookId=` (Student) → `{CanReserve, QueueLength, WaitingCount, ReadyCount, MyReservationStatus, MyQueuePosition, Checks[{Code,Label,Passed,Detail}]}`. Chỉ đặt trước khi hết sách (AvailableCopies=0); lỗi ổn định: `NOT_ELIGIBLE`, `ALREADY_RESERVED`, `BOOK_AVAILABLE` (còn sách — hãy mượn thường), `NOT_FOUND`.
+- `POST /reservations` (Student) body `{BookId}` → 201 ReservationDto (Waiting, QueuePosition).
+- `GET /reservations/my?status=&page=&pageSize=` (Student, chỉ của mình).
+- `POST /reservations/my/{id}/cancel` (Student) — Waiting/ReadyForPickup; hủy Ready nhả bản sao cho người tiếp theo hoặc về Available.
+- `GET /reservations?status=&keyword=&bookId=&page=&pageSize=` (Librarian/Admin).
+- `POST /reservations/{id}/cancel` (Librarian/Admin) body `{Reason}` bắt buộc.
+- `POST /reservations/{id}/pickup` (Librarian/Admin) — ReadyForPickup → tạo Loan Borrowed (DueDate theo LoanRule), reservation Fulfilled, copy Borrowed; gọi lại → 400 `INVALID_STATE` (không trùng phiếu).
+- Book DTOs bổ sung: `ReservationCount`, `WaitingReservations`, `ReadyReservations`. Dashboard summary bổ sung `WaitingReservations`, `ReadyReservations`. `GET /dashboard/loan-rule` (staff) trả LoanRule hiện hành để UI hiển thị đơn giá phạt/cửa sổ lấy sách đúng số từ DB.
+- Chuỗi thông báo: ReservationCreated / ReservationReady / ReservationCancelled / ReservationExpired / ReservationFulfilled.
+
+## P3 — Users / readers (Librarian/Admin; Student → 403 FORBIDDEN)
+- `GET /users?keyword=&role=&status=active|locked&faculty=&classCode=&page=&pageSize=` → UserDto kèm ActiveLoanCount, UnpaidFineCount/Total.
+- `GET /users/{id}` → `{User, ActiveLoans, PendingLoans, ActiveReservations, UnpaidFines, RecentFines, OverdueCount, TotalLoans}`.
+- `POST /users` — Librarian chỉ tạo Student; Admin tạo mọi role (Librarian tạo Admin → 403 `FORBIDDEN`). Response `UserCreatedResponse{User, TemporaryPassword}`: mật khẩu tạm chỉ hiển thị 1 lần (course-demo flow), server lưu hash.
+- `PUT /users/{id}` — hồ sơ/thẻ (FullName, Email, ClassCode, Faculty, Phone, CardIssuedAt, CardExpiresAt, Role, IsActive); Librarian không đổi role của staff/khác Student.
+- `POST /users/{id}/lock` body `{Reason}` bắt buộc; `POST /users/{id}/unlock` body `{Reason?}`.
+- `POST /users/{id}/reset-password` body `{TemporaryPassword}` — Admin mọi tài khoản; Librarian chỉ Student. Response chỉ chứa mật khẩu tạm lần này.
+- Không xóa user: khóa thẻ (IsActive=false, LockReason) thay thế.
+
+## Ví dụ P3
+```http
+POST /api/reservations
+{"BookId": 63}
+→ 201 {"Id":1,"Status":"Waiting","QueuePosition":1,"QueueLength":1,...}
+
+POST /api/reservations/2/pickup   (librarian)
+→ 200 LoanDto {"Status":"Borrowed","DueDate":"..."}
 ```

@@ -8,7 +8,7 @@ Hệ thống quản lý thư viện trường đại học (topic 20 — đồ �
 3. Xử lý mượn/trả
 4. Tính phí phạt quá hạn
 
-**Phase P2 (hiện tại):** luồng mượn/trả/phạt hoàn chỉnh chạy thật — sinh viên đăng ký mượn (kiểm tra điều kiện bằng `LoanRule`: tối đa 5 cuốn, chặn khi quá hạn/phạt chưa đóng/trùng đầu sách/thẻ hết hạn), thủ thư duyệt (gán bản sao cụ thể → Reserved) hoặc từ chối kèm lý do, xác nhận lấy sách (hạn trả +14 ngày), sinh viên hủy đăng ký chờ duyệt và gia hạn 1 lần (+7 ngày), thủ thư xử lý trả theo mã phiếu/mã bản sao kèm tính phạt quá hạn theo ngày lịch Việt Nam, ghi nhận đóng phạt tại quầy và miễn phạt bởi Admin, thông báo + nhật ký kiểm toán cho mọi sự kiện quan trọng, hết hạn lấy sách tự động sau 48 giờ. Phase P1 (nền tảng, JWT 3 vai trò, catalog, quản lý sách/bản sao) được giữ nguyên và đã sửa các vấn đề tồn đọng (xem `REPORT.md`).
+**Phase P3 (hiện tại):** đặt trước FIFO cho sách hết + quản lý bạn đọc + kiểm thử tự động xUnit (8 tests). P2 giữ nguyên: luồng mượn/trả/phạt hoàn chỉnh chạy thật — sinh viên đăng ký mượn (kiểm tra điều kiện bằng `LoanRule`: tối đa 5 cuốn, chặn khi quá hạn/phạt chưa đóng/trùng đầu sách/thẻ hết hạn), thủ thư duyệt (gán bản sao cụ thể → Reserved) hoặc từ chối kèm lý do, xác nhận lấy sách (hạn trả +14 ngày), sinh viên hủy đăng ký chờ duyệt và gia hạn 1 lần (+7 ngày), thủ thư xử lý trả theo mã phiếu/mã bản sao kèm tính phạt quá hạn theo ngày lịch Việt Nam, ghi nhận đóng phạt tại quầy và miễn phạt bởi Admin, thông báo + nhật ký kiểm toán cho mọi sự kiện quan trọng, hết hạn lấy sách tự động sau 48 giờ. Phase P1 (nền tảng, JWT 3 vai trò, catalog, quản lý sách/bản sao) được giữ nguyên và đã sửa các vấn đề tồn đọng (xem `REPORT.md`).
 
 ## Công nghệ
 - Front-end: Vue 3 (Composition API, `<script setup>`), Vite 8, Vue Router, Pinia, Axios, **Vuetify 4.4.2**, Material Design Icons, font Be Vietnam Pro.
@@ -18,8 +18,9 @@ Hệ thống quản lý thư viện trường đại học (topic 20 — đồ �
 ## Cấu trúc repo
 ```
 frontend/          Vue app (views theo feature: Catalog, BookDetail, MyLoans, MyFines, Notifications, Dashboard, Manage, Staff*)
-backend/LibrarySystem.Api/   API (Controllers theo resource, Services/LoanService, DTOs, Data, Migrations)
-docs/              architecture.md, database.md, api.md, screenshots/p2/
+backend/LibrarySystem.Api/   API (Controllers theo resource, Services/LoanService+ReservationService, DTOs, Data, Migrations)
+backend/LibrarySystem.Api.Tests/  xUnit tests: dotnet test
+docs/              architecture.md, database.md, api.md, screenshots/p3/ (và p2/)
 AGENTS.md / CONTEXT.md / prompt.md / REPORT.md   file quy trình AI tạm thời (xóa ở cleanup cuối)
 ```
 
@@ -55,4 +56,4 @@ Front-end gọi API tại `VITE_API_BASE` (mặc định `http://localhost:5080/
 Tối đa 5 cuốn · hạn mượn 14 ngày · gia hạn 1 lần +7 ngày · lấy sách trong 48 giờ sau duyệt · phạt 5.000đ/ngày/cuốn quá hạn (theo ngày lịch VN) · chặn đăng ký mới khi có sách quá hạn hoặc phạt chưa đóng. Miễn phạt chỉ Admin kèm lý do.
 
 ## Trạng thái & giới hạn hiện tại
-Chưa làm (phase sau): đặt trước (reservation) giao diện/queue, import Excel, báo cáo nâng cao, quản lý người dùng mở rộng, thanh toán phạt trực tuyến (P2 ghi nhận đóng tại quầy), xử lý mất sách đầy đủ. Xem `REPORT.md` và `CONTEXT.md`.
+Chưa làm (phase sau): import Excel, báo cáo nâng cao/export, thanh toán phạt trực tuyến (ghi nhận đóng tại quầy), xử lý mất sách đầy đủ. P3 đã gồm: reservation queue end-to-end, quản lý bạn đọc (tạo/sửa/khóa thẻ/đặt lại mật khẩu), sửa lỗi hiển thị P2 (NaNđ, đơn giá phạt hard-code, ngày mm/dd/yyyy, role tiếng Anh, bảng ép/xem trên mobile). Xem `REPORT.md` và `CONTEXT.md`.

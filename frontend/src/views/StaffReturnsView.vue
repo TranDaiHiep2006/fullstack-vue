@@ -43,8 +43,8 @@
             <div class="font-weight-bold mb-2">Biên lai phạt dự kiến</div>
             <div v-if="preview.OverdueDays > 0">
               <div>Quá hạn: <strong>{{ preview.OverdueDays }} ngày</strong></div>
-              <div>Đơn giá: {{ fmtMoney(5000) }} / ngày</div>
-              <div class="text-h6 font-weight-bold mt-2" style="color:#b91c1c">{{ fmtMoney(preview.OverdueDays * 5000) }}</div>
+              <div>Đơn giá: {{ fmtMoney(dailyFine) }} / ngày</div>
+              <div class="text-h6 font-weight-bold mt-2" style="color:#b91c1c">{{ fmtMoney(preview.OverdueDays * dailyFine) }}</div>
               <div class="meta">Phạt sẽ ở trạng thái “Chưa đóng” — thu tại mục Quản lý phạt.</div>
             </div>
             <div v-else>
@@ -70,8 +70,8 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
-import { api, errMsg, fmtDate, fmtMoney } from '../api/http'
+import { ref, onMounted } from 'vue'
+import { api, errMsg, fmtDate, fmtMoney, loanStatusLabel } from '../api/http'
 
 const loanCode = ref('')
 const copyCode = ref('')
@@ -83,6 +83,7 @@ const busy = ref(false)
 const error = ref('')
 const success = ref('')
 const conditions = ['Tốt', 'Hư hỏng nhẹ', 'Cần sửa chữa', 'Mất sách']
+const dailyFine = ref(5000)
 
 function reset() {
   loanCode.value = ''
@@ -151,4 +152,5 @@ async function confirmReturn() {
     busy.value = false
   }
 }
+onMounted(async () => { try { const r = (await api.get('/dashboard/loan-rule')).data; dailyFine.value = r.DailyFine } catch { /* server vẫn là nguồn sự thật khi xác nhận trả */ } })
 </script>

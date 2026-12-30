@@ -10,7 +10,8 @@ public record UserDto(
     int Id, string Username, string FullName, string Email, string Role,
     string? ClassCode, string? Faculty, string? Phone,
     DateTime? CardIssuedAt, DateTime? CardExpiresAt, bool IsActive,
-    int ActiveLoanCount, int UnpaidFineCount, decimal UnpaidFineTotal);
+    int ActiveLoanCount, int UnpaidFineCount, decimal UnpaidFineTotal,
+    string? LockReason = null);
 
 public record LoginResponse(string Token, DateTime ExpiresAt, UserDto User);
 
@@ -22,7 +23,8 @@ public record BookListDto(
     int Id, string Title, string Author, string Isbn, int CategoryId,
     string? CategoryName, string? Publisher, int? PublicationYear, string Language,
     int? PageCount, string? CoverColor, string? ShelfLocation,
-    int TotalCopies, int AvailableCopies, bool IsAvailable);
+    int TotalCopies, int AvailableCopies, bool IsAvailable,
+    int ReservationCount = 0, int WaitingReservations = 0, int ReadyReservations = 0);
 
 public record BookCopyDto(
     int Id, int BookId, string CopyCode, string? ShelfLocation, string Condition, string Status);
@@ -31,7 +33,8 @@ public record BookDetailDto(
     int Id, string Title, string Author, string Isbn, int CategoryId,
     string? CategoryName, string? Publisher, int? PublicationYear, string Language,
     int? PageCount, string? Description, string? CoverColor, string? ShelfLocation,
-    int TotalCopies, int AvailableCopies, List<BookCopyDto> Copies);
+    int TotalCopies, int AvailableCopies, List<BookCopyDto> Copies,
+    int ReservationCount = 0, int WaitingReservations = 0, int ReadyReservations = 0);
 
 public record BookCreateDto(
     [Required] string Title, [Required] string Author, [Required] string Isbn,
@@ -100,6 +103,55 @@ public record DashboardDto(
     int TotalTitles, int TotalCopies, int AvailableCopies,
     int ActiveLoans, int PendingApprovals, int ApprovedWaitingPickup, int OverdueLoans,
     int UnpaidFines, decimal UnpaidFineAmount, int ReturnsToday,
-    int TotalUsers, int TotalCategories);
+    int TotalUsers, int TotalCategories,
+    int WaitingReservations = 0, int ReadyReservations = 0);
+
+// ---------- P3: LoanRule (đọc từ API cho preview trả sách) ----------
+public record LoanRuleDto(
+    int MaxBooks, int LoanDays, int RenewalDays, int MaxRenewals,
+    int PickupWindowHours, decimal DailyFine, bool BlockOnOverdue, bool BlockOnUnpaidFine);
+
+// ---------- P3: Reservations ----------
+public record ReservationCreateRequest([Required] int BookId);
+public record ReservationCancelRequest(string? Reason);
+
+public record ReservationDto(
+    int Id, int StudentId, string StudentName, string StudentCode, string? ClassCode,
+    int? BookId, string BookTitle, string Author, string? CoverColor,
+    string? CopyCode, string Status, string DisplayStatus,
+    DateTime CreatedAt, DateTime? PickupDeadline, DateTime? ExpiryDate,
+    int QueuePosition, int QueueLength, string? Reason, int? LoanId);
+
+public record ReservationEligibilityDto(
+    bool CanReserve, bool IsOutOfStock, bool AlreadyReserved, bool HasActiveLoanOfTitle,
+    int QueueLength, int WaitingCount, int ReadyCount, int? MyQueuePosition,
+    string? MyReservationStatus, List<EligibilityCheckDto> Checks);
+
+public record MyReservationSummaryDto(
+    int WaitingCount, int ReadyCount);
+
+// ---------- P3: Users / readers ----------
+public record UserCreateRequest(
+    [Required] string Username, [Required] string FullName, [Required] string Email,
+    [Required] string Password, string? Role, string? ClassCode, string? Faculty, string? Phone,
+    DateTime? CardIssuedAt, DateTime? CardExpiresAt);
+
+public record UserUpdateRequest(
+    [Required] string FullName, [Required] string Email,
+    string? ClassCode, string? Faculty, string? Phone,
+    DateTime? CardIssuedAt, DateTime? CardExpiresAt,
+    string? Role, bool? IsActive);
+
+public record UserLockRequest([Required] string Reason);
+public record UserResetPasswordRequest([Required] string TemporaryPassword);
+
+public record UserCreatedResponse(UserDto User, string TemporaryPassword);
+
+public record ReaderDetailDto(
+    UserDto User,
+    List<LoanDto> ActiveLoans, List<LoanDto> PendingLoans,
+    List<ReservationDto> ActiveReservations,
+    List<FineDto> UnpaidFines, List<FineDto> RecentFines,
+    int OverdueCount, int TotalLoans);
 
 public record ErrorResponse(string Code, string Message, object? Details = null);
