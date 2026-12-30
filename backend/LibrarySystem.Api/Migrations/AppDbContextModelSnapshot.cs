@@ -244,6 +244,9 @@ namespace LibrarySystem.Api.Migrations
                     b.Property<int>("StudentId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("WaivedById")
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
 
                     b.HasIndex("LoanId");
@@ -267,7 +270,10 @@ namespace LibrarySystem.Api.Migrations
                     b.Property<DateTime?>("ApprovedDate")
                         .HasColumnType("datetime2");
 
-                    b.Property<int>("BookCopyId")
+                    b.Property<int?>("BookCopyId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("BookId")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("BorrowDate")
@@ -280,8 +286,14 @@ namespace LibrarySystem.Api.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
 
+                    b.Property<string>("Note")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<DateTime?>("PickupDeadline")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTime>("RegistrationDate")
                         .HasColumnType("datetime2");
@@ -302,6 +314,8 @@ namespace LibrarySystem.Api.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("BookCopyId");
+
+                    b.HasIndex("BookId");
 
                     b.HasIndex("LoanCode")
                         .IsUnique();
@@ -539,14 +553,20 @@ namespace LibrarySystem.Api.Migrations
                     b.HasOne("LibrarySystem.Api.Models.BookCopy", "BookCopy")
                         .WithMany()
                         .HasForeignKey("BookCopyId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("LibrarySystem.Api.Models.Book", "Book")
+                        .WithMany()
+                        .HasForeignKey("BookId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("LibrarySystem.Api.Models.User", "Student")
                         .WithMany("Loans")
                         .HasForeignKey("StudentId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Book");
 
                     b.Navigation("BookCopy");
 

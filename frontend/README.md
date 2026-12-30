@@ -1,5 +1,12 @@
-# Vue 3 + Vite
+# Frontend — Thư viện Đại học Đại Nam
 
-This template should help get you started developing with Vue 3 in Vite. The template uses Vue 3 `<script setup>` SFCs, check out the [script setup docs](https://v3.vuejs.org/api/sfc-script-setup.html#sfc-script-setup) to learn more.
+Vue 3 + Vite + Vue Router + Pinia + Axios + Vuetify 4. Gọi ASP.NET Core API tại `http://localhost:5080/api` (đổi bằng `VITE_API_BASE` trong `frontend/.env`).
 
-Learn more about IDE Support for Vue in the [Vue Docs Scaling up Guide](https://vuejs.org/guide/scaling-up/tooling.html#ide-support).
+```powershell
+npm install
+npm run dev      # http://localhost:5173 (strictPort — báo lỗi nếu cổng bận)
+npm run build    # production build vào dist/
+npm run preview
+```
+
+Cổng 5173 bị chiếm bởi tiến trình Vite cũ sẽ khiến `npm run dev` báo lỗi rõ ràng (strictPort) thay vì tự chuyển sang 5174 — hãy đóng tiến trình cũ rồi chạy lại. Xem `../CONTEXT.md` và `../REPORT.md`.

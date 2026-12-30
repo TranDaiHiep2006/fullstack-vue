@@ -1,24 +1,19 @@
-# Cơ sở dữ liệu (P1)
+# Cơ sở dữ liệu (P2)
 
-EF Core + SQL Server, migration `InitialP1`. Seed idempotent khi khởi động (kiểm tra `AnyAsync` từng nhóm; phiếu mẫu chỉ seed khi chưa có Loan).
+EF Core 8 + SQL Server, migrations: `InitialP1`, `20261230151105_P2BorrowingWorkflow` (thêm `Loans.BookId` FK Restrict + index, `Loans.Note`, `Loans.Reason`, `Fines.WaivedById`; `Loans.BookCopyId` chuyển nullable). Seed idempotent khi khởi động.
 
 ## Thực thể
-- **User**: Id, Username (unique), FullName, Email, PasswordHash (ASP.NET Core Identity PasswordHasher), Role (`Student/Librarian/Admin`), ClassCode, Faculty, Phone, CardIssuedAt/CardExpiresAt, IsActive, CreatedAt/UpdatedAt.
-- **Category**: Id, Name, Slug (unique), Description, DisplayOrder, IsActive.
-- **Book**: Id, Title, Author, Isbn (unique), CategoryId (FK Restrict), Publisher, PublicationYear, Language, PageCount, Description, CoverColor (màu bìa sinh tự động), ShelfLocation, IsActive (soft-delete), timestamps.
-- **BookCopy**: Id, BookId, CopyCode (unique), ShelfLocation, Condition, Status ∈ {Available, Borrowed, Reserved, Repair, Lost, Damaged, Withdrawn}.
-- **Loan**: Id, LoanCode (unique), StudentId, BookCopyId, RegistrationDate, ApprovedDate/ById, PickupDeadline, BorrowDate, DueDate, ReturnDate, RenewalCount, Status ∈ {PendingApproval, ApprovedWaitingPickup, Borrowed, Returned, Overdue, Cancelled, Rejected, Lost}.
-- **Fine**: Id, LoanId, StudentId, OverdueDays, DailyRate, Amount, Reason, Status ∈ {Unpaid, Paid, Waived}, CreatedAt, PaidDate, PaymentMethod, CollectedById, Note.
-- **Reservation**: Id, StudentId, BookId, CreatedAt, ExpiryDate, QueuePosition, Status.
-- **Notification**: Id, UserId, Type, Title, Message, RelatedEntity/Id, IsRead, CreatedAt.
-- **LoanRule** (singleton cấu hình): MaxBooks=5, LoanDays=14, RenewalDays=7, MaxRenewals=1, PickupWindowHours=48, DailyFine=5000, BlockOnOverdue=true, BlockOnUnpaidFine=true. Mọi magic number mượn/phạt ở phase sau phải đọc từ bảng này.
-- **AuditLog**: Id, ActorUserId, Action, EntityType/Id, Summary, CreatedAt.
+- **User**: Username unique, Role Student/Librarian/Admin, thẻ (CardIssuedAt/ExpiresAt), IsActive.
+- **Category** (Slug unique) 1–n **Book** (ISBN unique, IsActive soft-delete) 1–n **BookCopy** (CopyCode unique; Status: Available/Borrowed/Reserved/Repair/Lost/Damaged/Withdrawn).
+- **Loan**: LoanCode unique, StudentId, BookId nullable (đầu sách đăng ký), BookCopyId nullable (chỉ gán khi duyệt), RegistrationDate, ApprovedDate/By, PickupDeadline, BorrowDate, DueDate, ReturnDate, RenewalCount, Note, Reason, Status ∈ PendingApproval/ApprovedWaitingPickup/Borrowed/Returned/Overdue(lưu trữ seed cũ)/Rejected/Cancelled/Lost. Hiển thị Overdue suy diễn.
+- **Fine**: LoanId, StudentId, OverdueDays, DailyRate, Amount (lịch sử tại thời điểm trả), Reason, Status Unpaid/Paid/Waived, PaidDate, PaymentMethod, CollectedById, WaivedById, Note.
+- **Reservation**: StudentId, BookId, QueuePosition, Status Waiting/... (P2 chỉ dùng để chặn gia hạn; UI đặt trước ở phase sau).
+- **Notification**: UserId, Type, Title, Message, RelatedEntity/Id, IsRead.
+- **LoanRule** singleton: MaxBooks 5, LoanDays 14, RenewalDays 7, MaxRenewals 1, PickupWindowHours 48, DailyFine 5000, BlockOnOverdue/BlockOnUnpaidFine true.
+- **AuditLog**: ActorUserId, Action, EntityType/Id, Summary.
 
-## Quan hệ
-User 1–n Loan/Fine/Reservation/Notification; Category 1–n Book; Book 1–n BookCopy; BookCopy 1–n Loan; Loan 1–n Fine. FK dùng Restrict để không mất lịch sử khi xoá.
+FK Restrict giữ lịch sử mượn khi xóa đầu sách (soft-delete nếu có lịch sử).
 
-## Seed mẫu (đếm được, kiểm chứng qua API)
-- 8 danh mục; 60 đầu sách seed (61 gồm 1 sách tạo trong smoke test rồi đã xoá — xem REPORT); mỗi sách 2–5 bản sao → tổng ~211 bản sao seed, đa số Available, có Borrowed/Repair/Withdrawn.
-- 33 user đang active: 3 tài khoản demo + 30 sinh viên.
-- Loan/Fine mẫu cho sinh viên demo: 2 Borrowed, 1 Overdue + phạt chưa đóng 10.000đ (2 ngày × 5.000đ), 2 PendingApproval.
-- LoanRule mặc định như trên.
+## Trạng thái thực tế sau P2 verification (đã dọn test data, truy vấn trực tiếp DB)
+Books 61 · BookCopies 212 (Available 151) · Users 33 · Categories 8 · Loans 5 (Borrowed 2, Overdue lưu trữ 1, PendingApproval 2) · Fines 1 (Unpaid 10.000đ của sinh viên demo) · Notifications 1 · AuditLogs 0 · LoanRules 1.
+Seed P1 sửa theo thiết kế P2: PendingApproval không gán BookCopyId; phiếu quá hạn mẫu lưu Borrowed với DueDate quá khứ (overdue suy diễn) — trên DB hiện tại phiếu mẫu đó vẫn mang giá trị Overdue lưu trữ từ P1 và được backend chuẩn hóa khi đọc/xử lý.

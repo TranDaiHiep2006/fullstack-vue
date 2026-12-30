@@ -1,33 +1,19 @@
-# Kiến trúc (P1)
+# Kiến trúc (P2)
 
-## Tổng quan
-Monorepo 2 tầng: Vue SPA (`frontend/`, cổng 5173) gọi ASP.NET Core Web API (`backend/LibrarySystem.Api/`, cổng 5080) qua REST/JSON + JWT Bearer; API dùng EF Core 8 + SQL Server. CORS chỉ cho phép origin front-end local.
+Vue SPA (5173) → ASP.NET Core API (5080) qua REST/JSON + JWT → EF Core 8 → SQL Server. Front-end không truy cập DB trực tiếp. Swagger chỉ Development.
 
-## Back-end (theo lớp trong một project cho đồ án)
-- `Models/Entities.cs` — thực thể + hằng số vai trò/trạng thái.
-- `Data/AppDbContext.cs` — DbContext, unique index (Username, ISBN, CopyCode, LoanCode, Category Slug), FK Restrict, index tìm kiếm/trạng thái.
-- `Data/SeedData.cs` — seed idempotent: kiểm tra tồn tại trước khi thêm.
-- `DTOs/Dtos.cs` — DTO vào/ra (không lộ `PasswordHash`), `PagedResult<T>`, `ErrorResponse{code,message,details}`.
-- `Controllers/Controllers.cs` — Auth, Categories, Books, BookCopies, Dashboard. Phân quyền bằng `[Authorize(Roles=...)]` phía server.
-- `Program.cs` — DI, Swagger (Development), JWT + handler 401/403 JSON thống nhất, CORS, middleware lỗi tập trung, `MigrateAsync()` + seed khi khởi động.
+## Backend
+- `Program.cs`: DI (`LoanService` scoped), JWT + handler 401/403 JSON, CORS theo config, `ErrorMiddleware` log phía server + trả `INTERNAL_ERROR` không lộ chi tiết, `MigrateAsync` + seed khi khởi động.
+- `Services/LoanService.cs`: toàn bộ nghiệp vụ mượn/phạt — `CheckEligibilityAsync`, `ExpireOverduePickupsAsync` (lazy), tính quá hạn theo ngày lịch VN (`OverdueDaysCalc`), `ToDto`, tạo Notification/AuditLog, sinh LoanCode.
+- Controllers tách theo resource: Auth, Books(+Categories/BookCopies/Dashboard), Loans, Fines, Notifications. DTOs trong `DTOs/Dtos.cs`, không lộ PasswordHash.
 
-Luồng lỗi: 401 `UNAUTHORIZED`, 403 `FORBIDDEN`, 400 `VALIDATION_ERROR/DUPLICATE_*`, 404 `NOT_FOUND`, đăng nhập sai `INVALID_CREDENTIALS` (không tiết lộ sai username hay mật khẩu).
+## State machine & tính nhất quán
+PendingApproval (chưa gán copy) → ApprovedWaitingPickup (copy Reserved, PickupDeadline 48h) → Borrowed (copy Borrowed, DueDate +14 ngày) → Returned (copy Available/Repair, có thể kèm Fine). Rejected/Cancelled nhả copy. Overdue suy diễn từ Borrowed+DueDate quá khứ (giờ hiển thị/đếm); seed P1 còn 1 bản ghi lưu Overdue được chuẩn hóa khi xử lý.
+Mọi chuyển trạng thái trong transaction; duyệt dùng Serializable + conditional update `Available→Reserved` nên hai thủ thư không gán trùng bản sao cuối; trả phiếu đã Returned bị từ chối rõ ràng (không phạt/thông báo trùng).
+Hết hạn lấy sách: `ExpireOverduePickupsAsync` chạy đầu các API loans/dashboard — chọn lazy thay vì background service để đơn giản và kiểm chứng được bằng HTTP.
 
-## Front-end
-- `src/api/http.js` — Axios instance, gắn JWT từ localStorage, 401 → xoá token về `/login`; helper format ngày `dd/MM/yyyy`, tiền `15.000đ`.
-- `src/stores/auth.js` — Pinia store: user, `isStaff/isAdmin`, login/refresh/logout.
-- `src/router/index.js` — route guard: chưa đăng nhập → `/login`; route staff chặn Student.
-- `src/views/` — Login, Catalog, BookDetail, Profile, Dashboard, Manage. `BookCover.vue` sinh bìa local từ màu/tên sách (không hotlink ảnh bản quyền), `StatusChip.vue` map màu trạng thái ngữ nghĩa.
-- Shell: sidebar 224px trắng, accent xanh thư viện `#14532d` chỉ cho logo/active/primary; topbar 56px; radius 6–8px, border 1px trung tính, bóng tối thiểu.
+## Phạt & thông báo/nhật ký
+OverdueDays = ngày lịch VN giữa DueDate và ngày trả (trả trong ngày hạn = 0). Amount = days × LoanRule.DailyFine tại thời điểm trả, lưu DailyRate+Amount trên Fine. Đóng phạt: Librarian/Admin ghi nhận (method+note); miễn phạt: Admin + lý do bắt buộc. Mỗi sự kiện ghi AuditLog và Notification cho sinh viên (duyệt, từ chối, lấy, hủy, gia hạn, trả/có phạt, đóng/miễn phạt, hết hạn lấy).
 
-## Phân quyền
-| Thao tác | Student | Librarian | Admin |
-|---|---|---|---|
-| Xem/tìm sách, chi tiết, danh mục | ✓ | ✓ | ✓ |
-| Xem thẻ bạn đọc của mình | ✓ | ✓ | ✓ |
-| `POST/PUT /books`, thêm/sửa bản sao | ✗ (403) | ✓ | ✓ |
-| `DELETE /books/{id}` (soft-delete nếu có lịch sử mượn; không có lịch sử thì xoá kèm bản sao) | ✗ | ✗ | ✓ |
-| `GET /dashboard/summary` | ✗ (403) | ✓ | ✓ |
-
-## API P1
-`POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/change-password`, `GET /api/books` (keyword, categoryId, language, availability, year, sort, page, pageSize), `GET /api/books/{id}`, `POST/PUT/DELETE /api/books`, `POST /api/books/{id}/copies`, `PUT /api/book-copies/{id}`, `GET /api/categories`, `GET /api/dashboard/summary`, `GET /api/health`.
+## Frontend
+api/http.js (axios+JWT, format dd/MM/yyyy & tiền), stores/auth, router guard theo role, NotificationBell (dropdown + unread badge, poll 30s), views theo feature. Dialog Vuetify cho mọi luồng chính (không prompt/alert). StatusChip map màu ngữ nghĩa dùng chung cho copy/loan/fine.

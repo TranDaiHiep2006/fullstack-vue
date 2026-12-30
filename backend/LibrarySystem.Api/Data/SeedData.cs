@@ -2,25 +2,26 @@ using LibrarySystem.Api.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 namespace LibrarySystem.Api.Data;
+
 public static class SeedData
 {
- public static async Task SeedAsync(AppDbContext db, CancellationToken ct=default)
- {
-  if (!await db.LoanRules.AnyAsync(ct)) db.LoanRules.Add(new LoanRule{MaxBooks=5,LoanDays=14,RenewalDays=7,MaxRenewals=1,PickupWindowHours=48,DailyFine=5000,BlockOnOverdue=true,BlockOnUnpaidFine=true});
-  var cats=new[]{("Công nghệ thông tin","cong-nghe-thong-tin"),("Kinh tế","kinh-te"),("Ngoại ngữ","ngoai-ngu"),("Luật","luat"),("Y học","y-hoc"),("Toán – Cơ bản","toan-co-ban"),("Lý luận chính trị","ly-luan-chinh-tri"),("Văn học","van-hoc")};
-  foreach(var (n,s) in cats) if(!await db.Categories.AnyAsync(c=>c.Slug==s,ct)) db.Categories.Add(new Category{Name=n,Slug=s,Description=n,DisplayOrder=Array.IndexOf(cats,(n,s))+1,IsActive=true});
-  await db.SaveChangesAsync(ct);
-  var hasher=new PasswordHasher<User>();
-  User MakeUser(string u,string n,string role,string? cls=null,string? fac=null,string email=""){ var usr=new User{Username=u,FullName=n,Email=email==""?u+"@dainam.edu.vn":email,Role=role,ClassCode=cls,Faculty=fac,Phone="09"+string.Concat(Enumerable.Range(0,8).Select(i=>$"{(u.GetHashCode()>>i)&9}")),CardIssuedAt=new DateTime(2024,9,1),CardExpiresAt=new DateTime(2028,9,1),IsActive=true}; usr.PasswordHash=hasher.HashPassword(usr,"123456"); return usr; }
-  var demoDefs=new[]{("1871020223","Trần Đại Hiệp",Roles.Student,"CNTT18-10","Công nghệ thông tin"),("thuthu","Phạm Thu Hằng",Roles.Librarian,null,"Thư viện"),("admin","Quản trị thư viện",Roles.Admin,null,"Thư viện")};
-  foreach(var (u,n,r,c,f) in demoDefs) if(!await db.Users.AnyAsync(x=>x.Username==u,ct)) db.Users.Add(MakeUser(u,n,r,c,f));
-  var first=new[]{"Nguyễn","Trần","Lê","Phạm","Hoàng","Vũ","Phan","Đặng","Bùi","Đỗ","Hồ","Ngô","Dương","Lý"}; var mid=new[]{"Văn","Thị","Hữu","Minh","Thanh","Quốc","Phương","Hồng"}; var last=new[]{"An","Bình","Chi","Dung","Hà","Khoa","Linh","Mai","Nam","Phúc","Quân","Sơn","Tâm","Trang","Tuấn","Yến","Thảo","Đức","Hằng","Long"};
-  var faculties=new[]{"Công nghệ thông tin","Quản trị kinh doanh","Ngoại ngữ","Luật","Y học","Kế toán","Quan hệ công chúng"};
-  for(int i=1;i<=30;i++){ string code=$"187102{i:D4}"; if(await db.Users.AnyAsync(x=>x.Username==code,ct)) continue; string name=$"{first[i%first.Length]} {mid[(i*3)%mid.Length]} {last[(i*7)%last.Length]}"; db.Users.Add(MakeUser(code,name,Roles.Student,$"CNTT18-{(i%5)+1:D2}",faculties[i%faculties.Length])); }
-  await db.SaveChangesAsync(ct);
-  if(await db.Books.AnyAsync(ct) && await db.BookCopies.AnyAsync(ct)) { await SeedLoans(db,ct); return; }
-  var catList=await db.Categories.ToListAsync(ct);
-  var titles=new (string T,string A,string P,int Y,string L,int Pages,string Cat)[]{
+    public static async Task SeedAsync(AppDbContext db, CancellationToken ct = default)
+    {
+        if (!await db.LoanRules.AnyAsync(ct)) db.LoanRules.Add(new LoanRule { MaxBooks = 5, LoanDays = 14, RenewalDays = 7, MaxRenewals = 1, PickupWindowHours = 48, DailyFine = 5000, BlockOnOverdue = true, BlockOnUnpaidFine = true });
+        var cats = new[] { ("Công nghệ thông tin", "cong-nghe-thong-tin"), ("Kinh tế", "kinh-te"), ("Ngoại ngữ", "ngoai-ngu"), ("Luật", "luat"), ("Y học", "y-hoc"), ("Toán – Cơ bản", "toan-co-ban"), ("Lý luận chính trị", "ly-luan-chinh-tri"), ("Văn học", "van-hoc") };
+        foreach (var (n, s) in cats) if (!await db.Categories.AnyAsync(c => c.Slug == s, ct)) db.Categories.Add(new Category { Name = n, Slug = s, Description = n, DisplayOrder = Array.IndexOf(cats, (n, s)) + 1, IsActive = true });
+        await db.SaveChangesAsync(ct);
+        var hasher = new PasswordHasher<User>();
+        User MakeUser(string u, string n, string role, string? cls = null, string? fac = null, string email = "") { var usr = new User { Username = u, FullName = n, Email = email == "" ? u + "@dainam.edu.vn" : email, Role = role, ClassCode = cls, Faculty = fac, Phone = "09" + string.Concat(Enumerable.Range(0, 8).Select(i => $"{(u.GetHashCode() >> i) & 9}")), CardIssuedAt = new DateTime(2024, 9, 1), CardExpiresAt = new DateTime(2028, 9, 1), IsActive = true }; usr.PasswordHash = hasher.HashPassword(usr, "123456"); return usr; }
+        var demoDefs = new[] { ("1871020223", "Trần Đại Hiệp", Roles.Student, "CNTT18-10", "Công nghệ thông tin"), ("thuthu", "Phạm Thu Hằng", Roles.Librarian, null, "Thư viện"), ("admin", "Quản trị thư viện", Roles.Admin, null, "Thư viện") };
+        foreach (var (u, n, r, c, f) in demoDefs) if (!await db.Users.AnyAsync(x => x.Username == u, ct)) db.Users.Add(MakeUser(u, n, r, c, f));
+        var first = new[] { "Nguyễn", "Trần", "Lê", "Phạm", "Hoàng", "Vũ", "Phan", "Đặng", "Bùi", "Đỗ", "Hồ", "Ngô", "Dương", "Lý" }; var mid = new[] { "Văn", "Thị", "Hữu", "Minh", "Thanh", "Quốc", "Phương", "Hồng" }; var last = new[] { "An", "Bình", "Chi", "Dung", "Hà", "Khoa", "Linh", "Mai", "Nam", "Phúc", "Quân", "Sơn", "Tâm", "Trang", "Tuấn", "Yến", "Thảo", "Đức", "Hằng", "Long" };
+        var faculties = new[] { "Công nghệ thông tin", "Quản trị kinh doanh", "Ngoại ngữ", "Luật", "Y học", "Kế toán", "Quan hệ công chúng" };
+        for (int i = 1; i <= 30; i++) { string code = $"187102{i:D4}"; if (await db.Users.AnyAsync(x => x.Username == code, ct)) continue; string name = $"{first[i % first.Length]} {mid[(i * 3) % mid.Length]} {last[(i * 7) % last.Length]}"; db.Users.Add(MakeUser(code, name, Roles.Student, $"CNTT18-{(i % 5) + 1:D2}", faculties[i % faculties.Length])); }
+        await db.SaveChangesAsync(ct);
+        if (await db.Books.AnyAsync(ct) && await db.BookCopies.AnyAsync(ct)) { await SeedLoans(db, ct); return; }
+        var catList = await db.Categories.ToListAsync(ct);
+        var titles = new (string T, string A, string P, int Y, string L, int Pages, string Cat)[]{
    ("Nhập môn lập trình Python","Nguyễn Văn A","NXB Giáo dục",2022,"Tiếng Việt",320,"cong-nghe-thong-tin"),("Cấu trúc dữ liệu và giải thuật","Trần Thị B","NXB Khoa học",2021,"Tiếng Việt",450,"cong-nghe-thong-tin"),("Cơ sở dữ liệu","Lê Văn C","NXB Đại học Quốc gia",2023,"Tiếng Việt",410,"cong-nghe-thong-tin"),("Mạng máy tính","Phạm Minh D","NXB Giáo dục",2020,"Tiếng Việt",380,"cong-nghe-thong-tin"),("Hệ điều hành","Hoàng Thu E","NXB Khoa học kỹ thuật",2019,"Tiếng Việt",520,"cong-nghe-thong-tin"),("Lập trình web với Vue và ASP.NET Core","Đỗ Quang F","NXB Thông tin",2024,"Tiếng Việt",460,"cong-nghe-thong-tin"),("Trí tuệ nhân tạo nhập môn","Vũ Hải G","NXB Đại học Quốc gia",2023,"Tiếng Việt",390,"cong-nghe-thong-tin"),("An toàn thông tin","Ngô Đức H","NXB Khoa học kỹ thuật",2022,"Tiếng Việt",340,"cong-nghe-thong-tin"),
    ("Kinh tế vi mô","Nguyễn Thị I","NXB Tài chính",2021,"Tiếng Việt",400,"kinh-te"),("Kinh tế vĩ mô","Trần Văn K","NXB Thống kê",2020,"Tiếng Việt",430,"kinh-te"),("Quản trị doanh nghiệp","Phạm Thu L","NXB Giáo dục",2022,"Tiếng Việt",360,"kinh-te"),("Marketing căn bản","Lê Minh M","NXB Trẻ",2023,"Tiếng Việt",310,"kinh-te"),("Kế toán tài chính","Hoàng Lan N","NXB Tài chính",2019,"Tiếng Việt",480,"kinh-te"),("Tài chính doanh nghiệp","Vũ Thanh P","NXB Thống kê",2021,"Tiếng Việt",420,"kinh-te"),("Thương mại điện tử","Đặng Quốc Q","NXB Thông tin",2024,"Tiếng Việt",350,"kinh-te"),("Quản trị nhân sự","Bùi Ngọc R","NXB Lao động",2020,"Tiếng Việt",330,"kinh-te"),
    ("Tiếng Anh chuyên ngành CNTT","John Smith","NXB Education",2022,"Tiếng Anh",280,"ngoai-ngu"),("English Grammar in Use","Raymond Murphy","Cambridge",2019,"Tiếng Anh",382,"ngoai-ngu"),("Từ điển Anh – Việt","Nguyễn Văn S","NXB Từ điển",2018,"Tiếng Việt",1200,"ngoai-ngu"),("Luyện thi IELTS Reading","Sarah J","NXB Education",2023,"Tiếng Anh",260,"ngoai-ngu"),("Tiếng Nhật sơ cấp Minna no Nihongo","Yamada T","NXB Giáo dục",2021,"Tiếng Nhật",310,"ngoai-ngu"),("Tiếng Hàn tổng hợp 1","Kim U","NXB Giáo dục",2020,"Tiếng Hàn",340,"ngoai-ngu"),("Giao tiếp tiếng Anh học thuật","Emily V","Oxford",2022,"Tiếng Anh",300,"ngoai-ngu"),("Ngữ pháp tiếng Trung HSK3","Lý W","NXB Giáo dục",2021,"Tiếng Trung",370,"ngoai-ngu"),
@@ -29,19 +30,38 @@ public static class SeedData
    ("Đại số tuyến tính","Nguyễn Văn AJ","NXB Giáo dục",2020,"Tiếng Việt",340,"toan-co-ban"),("Giải tích 1","Trần Thị AK","NXB Giáo dục",2021,"Tiếng Việt",460,"toan-co-ban"),("Xác suất thống kê","Lê Văn AL","NXB Khoa học",2022,"Tiếng Việt",430,"toan-co-ban"),("Toán rời rạc","Phạm Minh AM","NXB Đại học Quốc gia",2019,"Tiếng Việt",390,"toan-co-ban"),("Phương pháp tính","Hoàng Thu AN","NXB Khoa học kỹ thuật",2020,"Tiếng Việt",370,"toan-co-ban"),("Thống kê ứng dụng","Vũ Hải AO","NXB Thống kê",2023,"Tiếng Việt",350,"toan-co-ban"),
    ("Lịch sử Đảng Cộng sản Việt Nam","Ban Tuyên giáo","NXB Chính trị",2022,"Tiếng Việt",320,"ly-luan-chinh-tri"),("Triết học Mác – Lênin","Nguyễn Văn AP","NXB Chính trị",2021,"Tiếng Việt",380,"ly-luan-chinh-tri"),("Kinh tế chính trị","Trần Thị AQ","NXB Giáo dục",2020,"Tiếng Việt",360,"ly-luan-chinh-tri"),("Tư tưởng Hồ Chí Minh","Lê Văn AR","NXB Chính trị",2023,"Tiếng Việt",340,"ly-luan-chinh-tri"),("Chủ nghĩa xã hội khoa học","Phạm Minh AS","NXB Giáo dục",2019,"Tiếng Việt",300,"ly-luan-chinh-tri"),("Đạo đức học","Hoàng Thu AT","NXB Giáo dục",2022,"Tiếng Việt",280,"ly-luan-chinh-tri"),
    ("Truyện Kiều (Nguyễn Du)","Nguyễn Du","NXB Văn học",2018,"Tiếng Việt",250,"van-hoc"),("Dế Mèn phiêu lưu ký","Tô Hoài","NXB Kim Đồng",2020,"Tiếng Việt",180,"van-hoc"),("Số đỏ","Vũ Trọng Phụng","NXB Văn học",2019,"Tiếng Việt",220,"van-hoc"),("Đất rừng phương Nam","Đoàn Giỏi","NXB Trẻ",2021,"Tiếng Việt",260,"van-hoc"),("Tắt đèn","Ngô Tất Tố","NXB Văn học",2018,"Tiếng Việt",200,"van-hoc"),("Lão Hạc","Nam Cao","NXB Văn học",2020,"Tiếng Việt",160,"van-hoc"),("Thơ Việt Nam hiện đại","Nhiều tác giả","NXB Hội Nhà văn",2022,"Tiếng Việt",310,"van-hoc"),("Văn học dân gian Việt Nam","Chu Văn AU","NXB Giáo dục",2021,"Tiếng Việt",390,"van-hoc"),("Nhập môn văn học so sánh","Vũ Ngọc AV","NXB Đại học Sư phạm",2019,"Tiếng Việt",330,"van-hoc"),("Kỹ thuật viết văn bản","Trần Thị AW","NXB Giáo dục",2023,"Tiếng Việt",270,"cong-nghe-thong-tin"),("Kỹ năng mềm cho sinh viên","Phạm Thu AX","NXB Trẻ",2022,"Tiếng Việt",240,"kinh-te"),("Nghiên cứu khoa học cho sinh viên","Nguyễn Văn AY","NXB Đại học Quốc gia",2023,"Tiếng Việt",300,"toan-co-ban"),("Tâm lý học đại cương","Lê Minh AZ","NXB Giáo dục",2021,"Tiếng Việt",350,"ly-luan-chinh-tri")};
-  var colorByCat=new Dictionary<string,string>{{"cong-nghe-thong-tin","#14532d"},{"kinh-te","#1e3a5f"},{"ngoai-ngu","#6d28d9"},{"luat","#7c2d12"},{"y-hoc","#0f766e"},{"toan-co-ban","#334155"},{"ly-luan-chinh-tri","#991b1b"},{"van-hoc","#92400e"}};
-  var rnd=new Random(42);
-  for(int i=0;i<titles.Length;i++){ var t=titles[i]; var cat=catList.First(c=>c.Slug==t.Cat); var book=new Book{Title=t.T,Author=t.A,Publisher=t.P,PublicationYear=t.Y,Language=t.L,PageCount=t.Pages,CategoryId=cat.Id,Isbn=$"978604{i+100:D3}{(i*7+3)%1000:D3}{(i*13)%10}",Description=$"Giáo trình/tài liệu tham khảo phục vụ môn học thuộc lĩnh vực {cat.Name}. Nội dung trình bày hệ thống, có ví dụ minh họa và bài tập vận dụng phù hợp sinh viên đại học.",CoverColor=colorByCat[t.Cat],ShelfLocation=$"{cat.Slug.ToUpperInvariant().Substring(0,3)}-{(i%6)+1}",IsActive=true}; db.Books.Add(book); await db.SaveChangesAsync(ct);
-   int n=2+(i%4); for(int j=0;j<n;j++){ string st = (i+j)%17==0?CopyStatuses.Repair:(i+j)%23==0?CopyStatuses.Withdrawn:(i+j)%5==0?CopyStatuses.Borrowed:CopyStatuses.Available; db.BookCopies.Add(new BookCopy{BookId=book.Id,CopyCode=$"{book.Isbn.Substring(9)}-C{j+1:D2}",ShelfLocation=book.ShelfLocation,Condition=st==CopyStatuses.Repair?"Cần sửa":"Tốt",Status=st}); } await db.SaveChangesAsync(ct); }
-  await SeedLoans(db,ct);
- }
- static async Task SeedLoans(AppDbContext db,CancellationToken ct){
-  if(await db.Loans.AnyAsync(ct)) return;
-  var student=await db.Users.FirstAsync(u=>u.Username=="1871020223",ct); var librarian=await db.Users.FirstAsync(u=>u.Role==Roles.Librarian,ct);
-  var borrowed=await db.BookCopies.Where(c=>c.Status==CopyStatuses.Borrowed).Take(3).ToListAsync(ct); var avail=await db.BookCopies.Where(c=>c.Status==CopyStatuses.Available).Take(4).ToListAsync(ct);
-  int k=1;
-  foreach(var c in borrowed){ var loan=new Loan{LoanCode=$"PM2026{k:D4}",StudentId=student.Id,BookCopyId=c.Id,RegistrationDate=DateTime.UtcNow.AddDays(-10),ApprovedDate=DateTime.UtcNow.AddDays(-9),ApprovedById=librarian.Id,BorrowDate=DateTime.UtcNow.AddDays(-8),DueDate=DateTime.UtcNow.AddDays(k==1?-2:6),Status=k==1?LoanStatuses.Overdue:LoanStatuses.Borrowed}; db.Loans.Add(loan); await db.SaveChangesAsync(ct); if(k==1) db.Fines.Add(new Fine{LoanId=loan.Id,StudentId=student.Id,OverdueDays=2,DailyRate=5000,Amount=10000,Reason="Trả sách quá hạn 2 ngày",Status=FineStatuses.Unpaid}); k++; }
-  foreach(var c in avail.Take(2)){ db.Loans.Add(new Loan{LoanCode=$"PM2026{k:D4}",StudentId=student.Id,BookCopyId=c.Id,RegistrationDate=DateTime.UtcNow.AddDays(-1),Status=LoanStatuses.PendingApproval}); k++; }
-  db.Notifications.Add(new Notification{UserId=student.Id,Type="Loan",Title="Sách quá hạn",Message="Bạn có 1 cuốn sách quá hạn 2 ngày. Vui lòng mang sách đến thư viện để làm thủ tục trả.",RelatedEntity="Loan",RelatedId=1}); db.SaveChanges();
- }
+        var colorByCat = new Dictionary<string, string> { { "cong-nghe-thong-tin", "#14532d" }, { "kinh-te", "#1e3a5f" }, { "ngoai-ngu", "#6d28d9" }, { "luat", "#7c2d12" }, { "y-hoc", "#0f766e" }, { "toan-co-ban", "#334155" }, { "ly-luan-chinh-tri", "#991b1b" }, { "van-hoc", "#92400e" } };
+        var rnd = new Random(42);
+        for (int i = 0; i < titles.Length; i++)
+        {
+            var t = titles[i]; var cat = catList.First(c => c.Slug == t.Cat); var book = new Book { Title = t.T, Author = t.A, Publisher = t.P, PublicationYear = t.Y, Language = t.L, PageCount = t.Pages, CategoryId = cat.Id, Isbn = $"978604{i + 100:D3}{(i * 7 + 3) % 1000:D3}{(i * 13) % 10}", Description = $"Giáo trình/tài liệu tham khảo phục vụ môn học thuộc lĩnh vực {cat.Name}. Nội dung trình bày hệ thống, có ví dụ minh họa và bài tập vận dụng phù hợp sinh viên đại học.", CoverColor = colorByCat[t.Cat], ShelfLocation = $"{cat.Slug.ToUpperInvariant().Substring(0, 3)}-{(i % 6) + 1}", IsActive = true }; db.Books.Add(book); await db.SaveChangesAsync(ct);
+            int n = 2 + (i % 4); for (int j = 0; j < n; j++) { string st = (i + j) % 17 == 0 ? CopyStatuses.Repair : (i + j) % 23 == 0 ? CopyStatuses.Withdrawn : (i + j) % 5 == 0 ? CopyStatuses.Borrowed : CopyStatuses.Available; db.BookCopies.Add(new BookCopy { BookId = book.Id, CopyCode = $"{book.Isbn.Substring(9)}-C{j + 1:D2}", ShelfLocation = book.ShelfLocation, Condition = st == CopyStatuses.Repair ? "Cần sửa" : "Tốt", Status = st }); }
+            await db.SaveChangesAsync(ct);
+        }
+        await SeedLoans(db, ct);
+    }
+    static async Task SeedLoans(AppDbContext db, CancellationToken ct)
+    {
+        if (await db.Loans.AnyAsync(ct)) return;
+        var student = await db.Users.FirstAsync(u => u.Username == "1871020223", ct); var librarian = await db.Users.FirstAsync(u => u.Role == Roles.Librarian, ct);
+        var borrowed = await db.BookCopies.Where(c => c.Status == CopyStatuses.Borrowed).Take(3).OrderBy(c => c.Id).ToListAsync(ct);
+        var avail = await db.BookCopies.Where(c => c.Status == CopyStatuses.Available).Take(2).OrderBy(c => c.Id).ToListAsync(ct);
+        int k = 1;
+        // 3 phiếu Borrowed: phiếu đầu hết hạn (DueDate trong quá khứ, phái sinh), kèm 1 phạt chưa đóng 10.000đ.
+        // Lưu Status=Borrowed (chuẩn P2: Overdue suy diễn), không lưu Overdue.
+        foreach (var c in borrowed)
+        {
+            var loan = new Loan { LoanCode = $"PM2026{k:D4}", StudentId = student.Id, BookId = c.BookId, BookCopyId = c.Id, RegistrationDate = DateTime.UtcNow.AddDays(-10), ApprovedDate = DateTime.UtcNow.AddDays(-9), ApprovedById = librarian.Id, BorrowDate = DateTime.UtcNow.AddDays(-8), DueDate = DateTime.UtcNow.AddDays(k == 1 ? -2 : 6), Status = LoanStatuses.Borrowed };
+            db.Loans.Add(loan); await db.SaveChangesAsync(ct);
+            if (k == 1) db.Fines.Add(new Fine { LoanId = loan.Id, StudentId = student.Id, OverdueDays = 2, DailyRate = 5000, Amount = 10000, Reason = "Trả sách quá hạn 2 ngày", Status = FineStatuses.Unpaid });
+            k++;
+        }
+        // 2 phiếu PendingApproval: chưa gán bản sao (BookCopyId=null), chỉ ghi BookId — đúng thiết kế P2.
+        foreach (var c in avail)
+        {
+            db.Loans.Add(new Loan { LoanCode = $"PM2026{k:D4}", StudentId = student.Id, BookId = c.BookId, BookCopyId = null, RegistrationDate = DateTime.UtcNow.AddDays(-1), Status = LoanStatuses.PendingApproval });
+            k++;
+        }
+        db.Notifications.Add(new Notification { UserId = student.Id, Type = "Loan", Title = "Sách quá hạn", Message = "Bạn có 1 cuốn sách quá hạn 2 ngày. Vui lòng mang sách đến thư viện để làm thủ tục trả.", RelatedEntity = "Loan", RelatedId = 1 }); db.SaveChanges();
+    }
 }

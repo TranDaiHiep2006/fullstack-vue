@@ -1,105 +1,116 @@
-# P1 — Full-stack University Library Management System
+# P2 — Borrowing, Return and Overdue Fine Workflow
 
-You are the implementation agent for this repository. Read this entire file before writing code. Complete Phase P1 only, verify it by actually running the applications, write `REPORT.md`, commit everything, and push to GitHub.
+You are the implementation agent for this repository. Read this entire file before writing code. Complete Phase P2, verify it by actually running the applications, update the project context, write `REPORT.md`, commit everything, and push to GitHub.
 
 Do not ask questions unless a real blocker makes implementation impossible. For minor choices, use the defaults in this prompt and record the decision in `REPORT.md`.
 
-## 1. Project context
+## 0. Important repository policy
 
-- Repository: `TranDaiHiep2006/fullstack-vue`
-- Course project: personal full-stack project, topic 20.
-- Product: Website quản lý thư viện trường đại học — Đại học Đại Nam.
-- Mandatory lecturer-required functions for the complete project:
-  1. Search and browse books.
-  2. Register to borrow books.
-  3. Borrow/return processing.
-  4. Calculate overdue fines.
-- Additional useful functions will be added gradually in later phases. Do not try to build every possible feature in P1.
-- Roles: `Student`, `Librarian`, `Admin`.
-- The Stitch screens supplied by the owner are only a rough layout reference. Do not copy them literally. The owner considers them not beautiful enough and too AI-looking.
+This is a university assignment. During development, AI workflow files may be committed so later phases keep continuity, but they are temporary support files, not part of the final submission.
 
-## 2. P1 objective
+Temporary AI workflow files:
 
-Build a runnable full-stack foundation with a real database, real authentication/authorization, seeded demo data, a polished application shell, and a complete vertical slice for book discovery.
+- `AGENTS.md`
+- `CONTEXT.md`
+- `prompt.md`
+- `REPORT.md`
 
-P1 must deliver:
+Keep them during development. In the final cleanup phase, after the product is complete and verified, these files must be removed from the repository before submission. Do not delete them in P2.
 
-1. Repository structure for front-end, back-end, documentation, prompt and report.
-2. ASP.NET Core Web API with Entity Framework Core and SQL Server.
-3. Database schema for the core library domain, including entities needed by later borrowing/fine phases.
-4. JWT authentication and role-based authorization for Student, Librarian and Admin.
-5. Seeded demo accounts, categories, books, physical copies and enough related data for a convincing demo.
-6. Book catalog APIs: search, filter, sort, pagination, detail and availability.
-7. Librarian/Admin book-management APIs: create, update, soft-delete/deactivate, manage physical copies.
-8. Vue front-end with login, role-aware shell/navigation, book search, book detail, reader profile/card placeholder backed by real current-user data, and librarian book management.
-9. README with exact setup/run instructions and demo accounts.
-10. Verification evidence in `REPORT.md`: commands run, results, URLs/ports, screenshots if available, known limitations and next-phase recommendations.
+Only commit files that belong in the project or are needed for phase continuity. Never commit secrets, local settings, build output, dependency folders, database files, temporary scripts, raw logs or machine-specific paths.
 
-P1 does not need to complete borrow approval, return processing, fine payment, reservations, notifications, Excel import or reports. Prepare the data model for them, but do not create fake screens that pretend those workflows already work. Navigation items for later phases may exist only if they lead to a clearly marked “Đang phát triển ở phase sau” state; preferably hide unfinished workflows from the main navigation until implemented.
+## 1. Current state from P1
 
-## 3. Technology defaults
+Repository: `TranDaiHiep2006/fullstack-vue`
 
-### Front-end
+P1 commit: `14816bf feat: build library system foundation and book catalog (P1)`
 
-- Vue 3 with Composition API and `<script setup>`.
-- Vite.
-- Vue Router.
-- Pinia.
-- Axios.
-- Vuetify. Use the latest stable version compatible with the installed Vue/Vite versions. The course material refers to Vuetify 4; use Vuetify 4 if it is available and stable in the environment, otherwise use the latest stable compatible Vuetify release and explain why in `REPORT.md`.
-- Material Design Icons.
-- No TypeScript unless the existing environment already requires it. Prefer JavaScript for course readability.
+Already implemented:
 
-### Back-end
+- ASP.NET Core 8 Web API + EF Core 8 + SQL Server.
+- Vue 3 + Vite + Vue Router + Pinia + Axios + Vuetify 4.
+- JWT authentication and roles: Student, Librarian, Admin.
+- Entities: User, Category, Book, BookCopy, Loan, Fine, Reservation, Notification, LoanRule, AuditLog.
+- Seed data: categories, about 60 books, about 211 copies, 33 users, sample loans/fines, loan rules.
+- Book catalog search/filter/pagination/detail.
+- Librarian/Admin book and copy management.
+- Dashboard counts from database.
+- Demo accounts:
+  - Student `1871020223` / `123456`
+  - Librarian `thuthu` / `123456`
+  - Admin `admin` / `123456`
 
-- ASP.NET Core Web API using the installed .NET SDK. Prefer the latest LTS available on the machine.
-- Entity Framework Core with SQL Server provider.
-- JWT bearer authentication.
-- Secure password hashing. Use ASP.NET Core Identity password hashing or BCrypt; never store plain-text passwords.
-- Swagger/OpenAPI enabled in Development.
-- CORS configured only for the local front-end origin.
-- Validation with data annotations or FluentValidation. Keep the approach consistent.
-- Centralized error responses with a predictable JSON shape.
+Known P1 issues to fix in P2:
 
-### Database
+1. `AGENTS.md` and `CONTEXT.md` do not exist yet.
+2. Main screens were not visually inspected and no screenshots were saved.
+3. `npm run dev` reportedly panicked with Rolldown out-of-memory on the owner's Windows machine, while production build and preview worked. Diagnose and fix if reasonably possible; do not merely repeat the claim.
+4. Much of the code is compressed into very long lines and a few large files. This is hard for a student to read, explain and maintain. Format and split code sensibly without changing behavior unnecessarily.
+5. Copy-status editing in Manage uses browser `prompt()`. Replace it with a proper dialog.
+6. Error middleware exposes raw exception messages. Do not leak internal exception details to API clients.
+7. Swagger is enabled outside Development. Restrict Swagger UI to Development unless there is a documented reason.
+8. Unused scaffold assets/readme files should be removed if truly unused.
+9. P1 report seed-count explanation was confusing. In P2, report exact counts from a fresh verification query and distinguish seeded data from test-created data. Clean up test data or use clearly named test records and remove them after verification.
 
-- SQL Server local instance by default.
-- Connection string must come from environment variable, user secrets or `appsettings.Development.json` that is ignored by Git if it contains machine-specific values.
-- Commit only a safe example configuration such as `appsettings.example.json` or documented environment variables. Never commit real passwords, JWT secrets or personal credentials.
-- Provide EF Core migrations. The application should be able to create/update the database from migrations and seed demo data idempotently.
+## 2. P2 objective
 
-## 4. Repository structure
+Implement the mandatory borrowing workflow end to end:
 
-Create a clean structure similar to:
+1. Student registers to borrow a book.
+2. System checks eligibility using `LoanRule` from the database.
+3. Librarian/Admin approves or rejects the registration.
+4. Librarian/Admin confirms pickup, turning an approved registration into an active loan.
+5. Student views current loans, pending registrations, history and fines.
+6. Student can cancel a pending registration.
+7. Student can renew an eligible active loan once.
+8. Librarian/Admin processes return by loan code or copy code.
+9. System calculates overdue fine from due date, return date and daily rate in `LoanRule`.
+10. Librarian/Admin records fine payment or waives a fine with a reason.
+11. Notifications are created for important events and shown in the UI.
+12. Dashboard and availability counts stay consistent after every transition.
 
-- `frontend/` — Vue application.
-- `backend/` — ASP.NET Core solution/project.
-- `docs/` — architecture, database and API notes.
-- `prompt.md` — this current phase prompt.
-- `REPORT.md` — agent report for the current phase.
-- `README.md` — setup, run, demo accounts, project overview.
-- `.gitignore` — appropriate for Node, .NET, IDE files, local settings, build output and secrets.
+Reservations/queue, Excel import, advanced reports and user-management expansion are later phases unless a small part is required to make P2 coherent. Do not fake unfinished features.
 
-Do not commit `node_modules`, `bin`, `obj`, local database files, `.env` files with secrets, or machine-specific absolute paths.
+## 3. First create AGENTS.md and CONTEXT.md
 
-## 5. Domain model
+Before feature work, create concise, non-duplicative files.
 
-Design the schema carefully now so later phases do not require a rewrite. At minimum include:
+### `AGENTS.md`
 
-- `User`: id, username/student code, full name, email, password hash, role, class code, faculty, phone, avatar/initials if needed, card issue/expiry dates, status, created/updated timestamps.
-- `Category`: id, name, slug/code, description, display order, active flag.
-- `Book`: id, title, author, ISBN, category, publisher, publication year, language, page count, description, cover image path or generated-cover metadata, shelf location, status, created/updated timestamps.
-- `BookCopy`: id, book id, copy/barcode code, shelf location, condition, status such as Available, Borrowed, Reserved, Repair, Lost, Damaged, Withdrawn.
-- `Loan`: id, loan code, student id, book copy id, registration date, approved date/by, pickup deadline, borrow date, due date, return date, renewal count, status such as PendingApproval, ApprovedWaitingPickup, Borrowed, Returned, Overdue, Cancelled, Rejected, Lost.
-- `Fine`: id, loan id, student id, overdue days, daily rate, amount, reason, status such as Unpaid, Paid, Waived, created date, paid date, payment method, collected by, note.
-- `Reservation`: id, student id, book id, created date, expiry date, queue position/status.
-- `Notification`: id, user id, type, title, message, related entity, read flag, created date.
-- `LoanRule`: singleton/settings entity for max books, loan days, renewal days, max renewals, pickup window hours, daily fine, block-on-overdue and block-on-unpaid-fine flags.
-- `AuditLog`: id, actor user id, action, entity type/id, summary, created date.
+Permanent working rules for future agents. Include:
 
-Use enums or constrained string values consistently. Add unique indexes for username/student code, ISBN where appropriate, book-copy code and loan code. Add indexes for common searches and foreign keys. Use soft delete/deactivation for books and users where deletion would break history.
+- Required reading order: `AGENTS.md`, `CONTEXT.md`, `prompt.md`, then only relevant code/docs.
+- Product summary and mandatory functions.
+- Architecture boundaries: Vue front-end, ASP.NET Core API, EF Core, SQL Server; front-end never accesses database directly.
+- Roles and authorization rules.
+- Business invariants and loan-rule defaults.
+- Coding conventions: readable formatted code, no compressed one-line files, DTOs, server-side validation/authorization, transactions for state transitions, no secrets in Git.
+- UI direction: Vietnamese UI, real operations-system look, no generic AI dashboard, no beige/green overload, semantic status colors, dense tables, full-height layouts.
+- Verification requirements: build, run, smoke-test APIs, role checks, visual inspection/screenshots, truthful report.
+- Git workflow: one phase commit on `main`, update `CONTEXT.md` and `REPORT.md`, push, no amend after push, no force-push.
+- Temporary-file policy: `AGENTS.md`, `CONTEXT.md`, `prompt.md`, `REPORT.md` are development support files and must be removed in final cleanup before submission.
 
-Default loan rules:
+### `CONTEXT.md`
+
+Current real project state after P2. Include:
+
+- Implemented features by phase.
+- Architecture and versions.
+- Database entities and important relationships.
+- API endpoints.
+- Front-end routes/screens.
+- Demo accounts.
+- Loan rules and state machine.
+- Technical decisions.
+- Known limitations and bugs.
+- Recommended next phase.
+- Exact run commands and ports.
+
+Keep both files concise. Future agents should not need to scan the whole repository to understand the project.
+
+## 4. Business rules and state machine
+
+Use `LoanRule` values from the database. Defaults remain:
 
 - Maximum simultaneous borrowed/approved books: 5.
 - Loan period: 14 days.
@@ -108,156 +119,222 @@ Default loan rules:
 - Overdue fine: 5,000 VND per book per day.
 - Block new registration when the student has an overdue book or unpaid fine.
 
-These rules must be stored in the database/settings, not scattered as magic numbers.
+Loan states:
 
-## 6. Seed data
+- `PendingApproval`: student registered, waiting for librarian decision.
+- `ApprovedWaitingPickup`: approved, copy reserved, waiting for pickup before deadline.
+- `Borrowed`: student picked up the book; due date is set.
+- `Returned`: book returned; fine may exist separately.
+- `Rejected`: librarian rejected with reason.
+- `Cancelled`: student cancelled before pickup, or system cancelled expired pickup.
+- `Overdue` may be stored or derived. Prefer deriving overdue from `Borrowed` + due date in the past for display/counts, unless the existing schema requires stored status. Be consistent and document the choice.
+- `Lost` handling may remain for a later phase, but do not break existing enum/status values.
 
-Seed idempotently. Running the back-end twice must not duplicate data.
+Copy states must stay consistent:
 
-Demo accounts, clearly documented as demo-only:
+- Registration pending: do not permanently remove a copy from availability unless your design explicitly reserves at registration. Preferred design: check availability at registration; allocate/reserve a specific copy at approval.
+- Approved waiting pickup: allocated copy becomes `Reserved`.
+- Borrowed: copy becomes `Borrowed`.
+- Returned: copy becomes `Available` unless condition is damaged/repair/withdrawn.
+- Rejected/cancelled/expired pickup: reserved copy returns to `Available`.
 
-- Student: username `1871020223`, password `123456`, name `Trần Đại Hiệp`, class `CNTT18-10`.
-- Librarian: username `thuthu`, password `123456`, name `Phạm Thu Hằng`.
-- Admin: username `admin`, password `123456`, name `Quản trị thư viện`.
+Eligibility checks at registration and again at approval:
 
-Seed at least:
+- Student account is active.
+- Book is active and has at least one available copy, or a copy that can be allocated.
+- Student does not already have a pending/approved/active loan for the same book title, unless a documented rule allows it. Default: block duplicate active registration for the same title.
+- Count of `PendingApproval` + `ApprovedWaitingPickup` + `Borrowed` loans is below max books.
+- No overdue borrowed book.
+- No unpaid fine.
+- Student card is not expired.
 
-- 8 categories: Công nghệ thông tin, Kinh tế, Ngoại ngữ, Luật, Y học, Toán – Cơ bản, Lý luận chính trị, Văn học.
-- 60 realistic Vietnamese university textbook titles with authors, publishers, years, ISBN-like codes, descriptions, language, page counts and shelf locations.
-- About 180 physical copies distributed unevenly across books, with statuses mostly Available and some Borrowed/Repair/Withdrawn.
-- At least 30 student users with Vietnamese names, student codes, classes and faculties.
-- A small set of loans and fines in different states so later phases and dashboard counts have realistic data. If loan/fine APIs are not implemented in P1, seeded records must still be internally consistent.
-- Loan rules using the defaults above.
+Renewal rules:
 
-Data must be internally consistent. Do not invent huge totals that contradict the seeded records. Counts shown in the UI must come from the API/database, not hard-coded marketing numbers.
+- Only `Borrowed` loans can renew.
+- Not overdue at renewal time.
+- Renewal count below max renewals.
+- No unpaid fine and no other overdue book.
+- If reservations exist for the title, block renewal. Reservation UI may be later, but the check should exist if data exists.
+- New due date = old due date + renewal days.
 
-Book covers: do not hotlink random copyrighted cover images. Generate tasteful local cover placeholders from title/author/category colors, or create local SVG/CSS cover components. Covers must look deliberate and readable at card size; tiny unreadable text inside miniature covers is not acceptable.
+Fine calculation:
 
-## 7. Back-end API for P1
+- Overdue days = calendar days between due date and return date, minimum 0. Define clearly whether returning later on the due date is 0 days. Use date-only comparison in Vietnam local time to avoid time-of-day surprises.
+- Fine amount = overdue days × daily rate from `LoanRule` at return time. Store daily rate and amount on the `Fine` record so later rule changes do not rewrite history.
+- If overdue days = 0, do not create a zero fine unless needed for audit; return response should show fine amount 0.
+- If a fine already exists for the loan, do not create duplicates on repeated return calls. Return processing must be idempotent or reject already-returned loans clearly.
 
-Implement and document at least:
+Concurrency and transactions:
 
-### Authentication
+- Approval, pickup, return, cancellation, renewal and fine payment must run in database transactions.
+- Two librarians approving registrations for the last copy must not allocate the same copy twice. Use appropriate transaction isolation, rowversion/concurrency token, or conditional update logic. Document the approach.
+- Repeated clicks/retries must not create duplicate loans, fines or notifications.
 
-- `POST /api/auth/login`
-- `GET /api/auth/me`
-- Optional `POST /api/auth/change-password` if it fits cleanly.
+Audit and notifications:
 
-Login response must include JWT, expiry and current user profile with role. Invalid credentials return a clear Vietnamese-friendly error code/message without revealing whether username or password was wrong.
+- Write `AuditLog` for approve, reject, pickup, cancel, renew, return, fine payment and fine waiver.
+- Create `Notification` for student on approval, rejection, pickup confirmation, renewal, return with fine, fine payment/waiver and pickup expiry if implemented.
+- Notification UI: bell with unread count, dropdown or page, mark one/all as read. Only show real notifications.
 
-### Books
+Pickup expiry:
 
-- `GET /api/books` with query parameters for keyword, category, language, availability, publication year, sort and pagination.
-- `GET /api/books/{id}` with bibliographic details, total copies, available copies and copy list.
-- `GET /api/categories` with book counts.
-- `POST /api/books` — Librarian/Admin only.
-- `PUT /api/books/{id}` — Librarian/Admin only.
-- `DELETE /api/books/{id}` — Admin only or Librarian/Admin according to a documented rule; implement as soft delete/deactivation if copies/history exist.
-- `POST /api/books/{id}/copies` — Librarian/Admin only.
-- `PUT /api/book-copies/{id}` — Librarian/Admin only for condition/status/location.
-- `GET /api/dashboard/summary` — Librarian/Admin only, returning real counts from the database: titles, copies, available copies, active loans, pending approvals, overdue loans, unpaid fines.
+- Implement a safe way to expire `ApprovedWaitingPickup` loans past pickup deadline and release copies. This may be a librarian action, a background service, or lazy expiration during relevant API calls. Prefer a simple hosted background service or lazy check with tests. Document the choice. Do not add heavy infrastructure.
 
-Use DTOs; do not expose password hashes or internal fields. Return pagination metadata. Validate ISBN uniqueness, required fields, year range, copy-code uniqueness and invalid status transitions where applicable.
+## 5. Back-end API for P2
 
-Authorization must be enforced on the server. Hiding buttons in Vue is not sufficient.
+Implement DTOs, validation, authorization and consistent error responses.
 
-## 8. Front-end for P1
+Student endpoints:
 
-Implement these screens with real API data:
+- `POST /api/loans/register` with book id and optional note/pickup date if supported.
+- `GET /api/loans/my` with status filter and pagination.
+- `GET /api/loans/my/{id}`.
+- `POST /api/loans/my/{id}/cancel`.
+- `POST /api/loans/my/{id}/renew`.
+- `GET /api/fines/my` with status filter and pagination.
+- `GET /api/notifications/my`, `POST /api/notifications/my/{id}/read`, `POST /api/notifications/my/read-all`.
+- `GET /api/loans/eligibility` or include eligibility in book detail/current user response. The UI must show why registration is blocked before the student submits.
 
-1. Login screen with Student/Librarian/Admin handled by the account role after login. Do not force users to guess a role tab if the account already determines the role; a simple username/password form is preferred. Show demo accounts in a discreet collapsible/help area for course demo.
-2. Role-aware application shell: sidebar, top bar, current user, logout, active navigation state, notification icon only if backed by real data or clearly non-functional placeholder removed.
-3. Student book search: keyword search, category/language/availability filters without duplicated controls, sorting, result count, pagination, dense book rows/cards, availability and shelf location.
-4. Book detail: cover, metadata, description, availability, copy table, eligibility summary if current-user loan/fine data is available. The borrow-registration action may be disabled with a clear note that it arrives in P2, or omitted until P2. Do not fake a successful registration.
-5. Reader profile/card: current user information, card status, class/faculty, issue/expiry dates and basic account summary from API data.
-6. Librarian/Admin dashboard summary using real API counts, with useful lists only if backed by real seeded/API data.
-7. Librarian/Admin book management: searchable/filterable/paginated table, add/edit book drawer or dialog, deactivate/delete confirmation, copy management for a selected book. The drawer must not cut off table columns in a broken way.
-8. Admin-only user/reader list if it fits P1 cleanly; otherwise document it as P2 and do not fake it.
+Librarian/Admin endpoints:
 
-Handle loading, empty, error, unauthorized and session-expired states. Persist JWT safely for a course project and clear it on logout. Route guards must redirect unauthenticated users to login and block wrong-role routes.
+- `GET /api/loans` with filters: status, keyword/student code, book title, date range, overdue only, pagination.
+- `GET /api/loans/{id}`.
+- `POST /api/loans/{id}/approve`.
+- `POST /api/loans/{id}/reject` with required reason.
+- `POST /api/loans/{id}/pickup`.
+- `POST /api/loans/return` by loan code or copy code, with condition and note.
+- `GET /api/fines` with filters: status, student code, date range, pagination.
+- `POST /api/fines/{id}/pay` with payment method and note.
+- `POST /api/fines/{id}/waive` with required reason. Restrict waiver to Admin if that is the chosen rule; document it.
+- Dashboard summary must include pending approvals, approved waiting pickup, active loans, overdue loans, unpaid fine count/amount and returns today if feasible.
 
-## 9. Visual design direction
+Response DTOs must include the fields UI needs without extra calls: loan code, book title/author/cover metadata, copy code, student name/code/class, dates, status, days remaining/overdue, fine amount/status, rejection reason, renewal count and eligibility/block reasons where relevant.
 
-The owner wants a beautiful interface, but not generic AI-looking. Design it as a real Vietnamese university library operations system.
+Server must enforce role and ownership:
 
-Requirements:
+- Student can only see/cancel/renew own loans and fines.
+- Librarian/Admin can process loans/fines.
+- Student cannot approve, pickup, return, pay/waive fines through staff endpoints.
+- Invalid state transitions return clear Vietnamese error messages with stable error codes.
 
-- Mostly white and neutral light-gray surfaces. Use deep library green only as an accent for logo, active navigation, primary actions and selected states.
-- Do not use warm beige everywhere. Do not repeat dark green on every chip, chart, badge and secondary button.
-- Border radius 6–8px, 1px neutral borders, minimal shadow. No glassmorphism, gradients, glow, decorative blobs, emoji or marketing hero sections.
-- Dense but readable layout. Tables should fill available height with sticky headers and pagination at the bottom. Avoid screens ending halfway down with a large blank area.
-- Sidebar about 216–232px, compact navigation, user block pinned at bottom. Top bar about 56px.
-- Typography: Be Vietnam Pro or Inter with full Vietnamese support. Page title about 22px semibold, section title 15px, body/table 14px, metadata 12–13px. ISBN, student codes and copy codes in a mono font.
-- Status colors are semantic only: green available/approved/paid, amber waiting/due soon, red overdue/rejected/unpaid, gray closed/cancelled/withdrawn.
-- Book covers are generated local designs with readable title/author at detail size and clean thumbnails in lists.
-- Responsive behavior: sidebar collapses on narrow screens; tables scroll horizontally without breaking; forms remain usable on tablet/mobile widths.
-- All visible UI text in Vietnamese, except standard terms such as ISBN. Dates `dd/MM/yyyy`, money `15.000đ`.
+## 6. Front-end for P2
 
-Before finishing, visually inspect the main screens. Fix obvious spacing, alignment, overflow, contrast and empty-space problems. If screenshot tooling is available, save screenshots under `docs/screenshots/p1/` and reference them in `REPORT.md`. Do not commit screenshots containing secrets.
+Add or complete these screens with real API data:
 
-## 10. Documentation
+Student:
 
-Update `README.md` with:
+1. Book detail: eligibility checklist, register-to-borrow button/dialog, disabled state with exact block reason, success feedback and link to my loans.
+2. My loans (`/my-loans`): tabs or filters for pending, waiting pickup, borrowed, overdue, returned/history, rejected/cancelled. Show due date, days remaining/overdue, renewal and cancel actions only when eligible.
+3. My fines (`/my-fines`): fine table/receipt detail, calculation breakdown, payment status, total unpaid. Payment itself is recorded by librarian; student screen must not fake online payment.
+4. Notifications: bell unread count, list, mark read/all read.
+5. Reader card/profile: update active loan count, pending count, unpaid fine total and block status from real data.
 
-- Project purpose and mandatory functions.
-- Technology stack.
-- Repository structure.
-- Prerequisites and versions actually used.
-- Database setup and connection-string configuration without real secrets.
-- Exact back-end run commands and URL.
-- Exact front-end run commands and URL.
-- Demo accounts.
-- Seed/reset instructions.
-- Current phase status and what is not implemented yet.
+Librarian/Admin:
 
-Add `docs/architecture.md` and `docs/database.md` summarizing layers, entities, relationships, roles, loan rules and API endpoints. Keep documentation truthful; do not claim unfinished features are complete.
+6. Borrow approval queue (`/staff/loans/pending` or equivalent): pending registrations, eligibility indicators, approve/reject dialog with reason, approved-waiting-pickup list with pickup confirmation.
+7. Loan management (`/staff/loans`): search/filter all loans, detail drawer/dialog, status timeline if feasible.
+8. Return processing (`/staff/returns`): enter/scan loan code or copy code, preview loan/book/student, condition selection, fine calculation receipt before confirmation, confirm return, success summary.
+9. Fine management (`/staff/fines`): filters, totals, collect payment dialog, waive dialog with reason if permitted.
+10. Dashboard: real counts and actionable lists for pending approvals, waiting pickup, overdue loans and unpaid fines. Do not use decorative fake charts.
 
-## 11. Verification requirements
+UI quality requirements:
+
+- Keep the P1 visual direction but polish it after visual inspection.
+- Tables dense and readable, sticky headers where useful, pagination/filter bars aligned, empty/loading/error states.
+- Status chips semantic and consistent in Vietnamese.
+- Dialogs for reject, cancel, renew, return confirmation, payment and waiver. No browser `prompt()` or `alert()` for core workflows.
+- Forms validate before submit and show server errors clearly.
+- Responsive layout must not break on narrow screens; sidebar behavior must be usable.
+- All visible UI text in Vietnamese. Dates `dd/MM/yyyy`, money `15.000đ`.
+
+## 7. Code quality fixes
+
+- Format C# and Vue/JavaScript code readably. Split oversized files by responsibility: controllers by resource, DTOs by area, services for loan/fine business logic, front-end API modules/stores/components/views by feature.
+- Do not rewrite the whole project unnecessarily. Refactor only where it improves readability and phase implementation.
+- Remove unused scaffold assets and default Vite readme content if unused. Replace `frontend/README.md` with project-specific notes or remove it if root README covers it.
+- Replace browser `prompt()` copy editing with a dialog.
+- Do not expose raw exception messages in API errors. Log server-side if logging exists; return stable error code and safe Vietnamese message.
+- Restrict Swagger UI to Development.
+- Keep JSON naming consistent. If changing PascalCase to camelCase, update front-end and docs together and test thoroughly; otherwise document the existing convention in `CONTEXT.md`.
+
+## 8. Tests and verification
 
 Actually run the project. At minimum:
 
-- Restore/build back-end successfully.
-- Apply migrations to a real SQL Server database available in the environment, or clearly report the exact blocker if SQL Server is unavailable.
-- Start back-end and smoke-test login, current user, book search, book detail, categories, dashboard summary and one authorized write operation.
-- Verify unauthorized access is rejected and a Student cannot call Librarian/Admin write APIs.
-- Install front-end dependencies, run production build successfully, start dev server and check login/search/detail/management screens against the real API.
-- Check browser console for obvious runtime errors if tooling is available.
-- Re-run seed/startup once to confirm idempotency or document why it cannot be checked.
+- Back-end build succeeds.
+- Front-end production build succeeds.
+- Diagnose `npm run dev`. If it still fails, capture exact error, try reasonable fixes such as clean reinstall, Vite config review, Node version check and dependency update/downgrade only if justified. Report the result truthfully.
+- Apply migrations if schema changes. Seed remains idempotent.
+- API smoke tests with real HTTP calls:
+  - Student with unpaid fine/overdue seed data is blocked with correct reason.
+  - Eligible student registers for an available book.
+  - Duplicate registration for same title is blocked.
+  - Librarian approves and a copy becomes Reserved.
+  - Librarian confirms pickup and copy becomes Borrowed with due date +14 days.
+  - Student renews eligible loan once; second renewal is blocked.
+  - Return on time creates no fine and copy becomes Available.
+  - Return overdue creates correct fine, for example 3 days × 5.000đ = 15.000đ.
+  - Repeated return does not duplicate fine.
+  - Librarian records fine payment; student fine list updates.
+  - Reject/cancel releases reserved copy where applicable.
+  - Student cannot call staff endpoints; student cannot access another student's loan/fine.
+- Add automated tests for core loan/fine rules if feasible. Prefer a small back-end test project covering eligibility, fine calculation, renewal and invalid transitions. If automated tests are not added, explain why and provide thorough API smoke-test evidence.
+- Visually inspect main screens in a real browser: login, catalog, book detail, my loans, my fines, dashboard, approval queue, return processing, fine management, book management. Save screenshots under `docs/screenshots/p2/` with clear filenames. Screenshots are documentation assets; keep only useful, non-sensitive images.
+- Check browser console for runtime errors.
+- Clean up test-created records or clearly identify them. Final counts in report must be exact and reproducible.
 
-Do not report success for anything not actually run. If a check fails, fix it if possible; otherwise record the exact command, error summary and impact in `REPORT.md`.
+## 9. Documentation
 
-## 12. Git and report workflow
+Update:
 
-- Work on branch `main` unless the repository already has a different established default branch.
-- Keep `prompt.md` as the single current-phase prompt file. Do not create `prompt-p1.md`, `prompt-p2.md`, etc.
-- Write `REPORT.md` with these sections:
+- `README.md`: P2 features, run commands, demo accounts, workflow summary, current limitations.
+- `docs/architecture.md`: loan workflow, state machine, transaction/concurrency approach, notification/audit design.
+- `docs/database.md`: loan/fine/notification/audit relationships and status values.
+- `docs/api.md`: create or update with P2 endpoints, roles, request/response examples and error codes.
+- `CONTEXT.md`: current state after P2.
+- `REPORT.md`: detailed P2 report.
+
+Documentation must be truthful. Do not claim reservations, Excel import, reports or online payment are complete if they are not.
+
+## 10. Git and report workflow
+
+- Work on branch `main`.
+- Keep one current `prompt.md`; do not create `prompt-p2.md`.
+- `AGENTS.md`, `CONTEXT.md`, `prompt.md` and `REPORT.md` are temporary AI workflow files. Commit them during development for continuity; final cleanup will remove them before submission.
+- Write `REPORT.md` with:
   1. Phase and summary.
-  2. Environment and versions detected.
-  3. What was implemented.
-  4. Files/folders created or changed.
-  5. Database schema and seed data.
-  6. API endpoints implemented.
-  7. Front-end screens implemented.
-  8. How to run locally.
-  9. Demo accounts.
-  10. Verification commands and actual results.
-  11. Screenshots or visual-check notes.
-  12. Known limitations, unfinished items and risks.
-  13. Recommended next phase.
-  14. Commit hash and push result.
-- Commit code, documentation, `prompt.md` and `REPORT.md` together in one clear commit for P1, for example `feat: build library system foundation and book catalog (P1)`.
+  2. Environment and versions.
+  3. P1 issues fixed.
+  4. What was implemented.
+  5. Files/folders created or changed.
+  6. Database/schema changes and seed state with exact counts.
+  7. API endpoints implemented.
+  8. Front-end screens implemented.
+  9. Business-rule and state-transition details.
+  10. How to run locally.
+  11. Demo accounts.
+  12. Verification commands and actual results, including API smoke tests and automated tests.
+  13. Screenshots/visual-check notes.
+  14. Known limitations, unfinished items and risks.
+  15. Recommended next phase.
+  16. Commit hash and push result.
+- Commit code, docs, screenshots, `AGENTS.md`, `CONTEXT.md`, `prompt.md` and `REPORT.md` in one clear P2 commit, for example `feat: implement borrowing return and fine workflow (P2)`.
 - Push to GitHub. Do not amend a pushed commit. Do not force-push.
-- In your final chat reply, paste the full `REPORT.md` content and include the commit hash. If the report is too long for one message, paste it in consecutive messages without omitting sections.
+- In your final chat reply, paste the full `REPORT.md` content and include commit hash and push result. If too long, paste in consecutive messages without omitting sections.
 
-## 13. Acceptance criteria for P1
+## 11. Acceptance criteria for P2
 
-P1 is accepted only if:
+P2 is accepted only if:
 
-- A fresh clone can follow `README.md` to configure SQL Server, run migrations/seed, start API and front-end.
-- Student, Librarian and Admin demo accounts can log in and see role-appropriate navigation.
-- Book search/filter/pagination/detail use real API/database data.
-- Librarian/Admin can create/edit a book and manage copies; Student cannot.
-- Dashboard counts match seeded database records.
-- Front-end production build and back-end build pass.
-- No secrets or build artifacts are committed.
+- `AGENTS.md` and `CONTEXT.md` exist, are concise and accurate.
+- Student can register, cancel, renew and view loans/fines with real data.
+- Librarian/Admin can approve/reject, confirm pickup, process return and record/waive fines.
+- Eligibility, max-book, overdue and unpaid-fine blocks are enforced on the server.
+- Copy availability and loan/fine states remain consistent after every transition.
+- Overdue fine calculation is correct and stored historically.
+- Notifications and audit logs are created for key events.
+- Role/ownership restrictions are verified.
+- Back-end and front-end builds pass; dev-server issue is fixed or precisely diagnosed.
+- Main screens are visually inspected with screenshots saved.
+- Code is readable enough for the student to explain in a course defense.
 - `REPORT.md` is detailed, truthful and pushed with the code.

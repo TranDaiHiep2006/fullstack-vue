@@ -1,17 +1,105 @@
 using System.ComponentModel.DataAnnotations;
+
 namespace LibrarySystem.Api.DTOs;
-public record LoginRequest([Required]string Username,[Required]string Password);
-public record ChangePasswordRequest([Required]string CurrentPassword,[Required] string NewPassword);
-public record UserDto(int Id,string Username,string FullName,string Email,string Role,string? ClassCode,string? Faculty,string? Phone,DateTime? CardIssuedAt,DateTime? CardExpiresAt,bool IsActive,int ActiveLoanCount,int UnpaidFineCount,decimal UnpaidFineTotal);
-public record LoginResponse(string Token,DateTime ExpiresAt,UserDto User);
-public record CategoryDto(int Id,string Name,string Slug,string? Description,int DisplayOrder,int BookCount,int CopyCount);
-public record BookListDto(int Id,string Title,string Author,string Isbn,int CategoryId,string? CategoryName,string? Publisher,int? PublicationYear,string Language,int? PageCount,string? CoverColor,string? ShelfLocation,int TotalCopies,int AvailableCopies,bool IsAvailable);
-public record BookCopyDto(int Id,int BookId,string CopyCode,string? ShelfLocation,string Condition,string Status);
-public record BookDetailDto(int Id,string Title,string Author,string Isbn,int CategoryId,string? CategoryName,string? Publisher,int? PublicationYear,string Language,int? PageCount,string? Description,string? CoverColor,string? ShelfLocation,int TotalCopies,int AvailableCopies,List<BookCopyDto> Copies);
-public record BookCreateDto([Required]string Title,[Required]string Author,[Required]string Isbn,[Required]int CategoryId,string? Publisher,int? PublicationYear,string? Language,int? PageCount,string? Description,string? CoverColor,string? ShelfLocation);
-public record BookUpdateDto([Required]string Title,[Required]string Author,[Required]string Isbn,[Required]int CategoryId,string? Publisher,int? PublicationYear,string? Language,int? PageCount,string? Description,string? CoverColor,string? ShelfLocation,bool IsActive=true);
-public record CopyCreateDto([Required]string CopyCode,string? ShelfLocation,string? Condition,string? Status);
-public record CopyUpdateDto(string? ShelfLocation,string? Condition,string? Status);
-public record PagedResult<T>(List<T> Items,int TotalCount,int Page,int PageSize,int TotalPages);
-public record DashboardDto(int TotalTitles,int TotalCopies,int AvailableCopies,int ActiveLoans,int PendingApprovals,int OverdueLoans,int UnpaidFines,decimal UnpaidFineAmount,int TotalUsers,int TotalCategories);
-public record ErrorResponse(string Code,string Message,object? Details=null);
+
+// ---------- Auth ----------
+public record LoginRequest([Required] string Username, [Required] string Password);
+public record ChangePasswordRequest([Required] string CurrentPassword, [Required] string NewPassword);
+
+public record UserDto(
+    int Id, string Username, string FullName, string Email, string Role,
+    string? ClassCode, string? Faculty, string? Phone,
+    DateTime? CardIssuedAt, DateTime? CardExpiresAt, bool IsActive,
+    int ActiveLoanCount, int UnpaidFineCount, decimal UnpaidFineTotal);
+
+public record LoginResponse(string Token, DateTime ExpiresAt, UserDto User);
+
+// ---------- Catalog ----------
+public record CategoryDto(
+    int Id, string Name, string Slug, string? Description, int DisplayOrder, int BookCount, int CopyCount);
+
+public record BookListDto(
+    int Id, string Title, string Author, string Isbn, int CategoryId,
+    string? CategoryName, string? Publisher, int? PublicationYear, string Language,
+    int? PageCount, string? CoverColor, string? ShelfLocation,
+    int TotalCopies, int AvailableCopies, bool IsAvailable);
+
+public record BookCopyDto(
+    int Id, int BookId, string CopyCode, string? ShelfLocation, string Condition, string Status);
+
+public record BookDetailDto(
+    int Id, string Title, string Author, string Isbn, int CategoryId,
+    string? CategoryName, string? Publisher, int? PublicationYear, string Language,
+    int? PageCount, string? Description, string? CoverColor, string? ShelfLocation,
+    int TotalCopies, int AvailableCopies, List<BookCopyDto> Copies);
+
+public record BookCreateDto(
+    [Required] string Title, [Required] string Author, [Required] string Isbn,
+    [Required] int CategoryId, string? Publisher, int? PublicationYear, string? Language,
+    int? PageCount, string? Description, string? CoverColor, string? ShelfLocation);
+
+public record BookUpdateDto(
+    [Required] string Title, [Required] string Author, [Required] string Isbn,
+    [Required] int CategoryId, string? Publisher, int? PublicationYear, string? Language,
+    int? PageCount, string? Description, string? CoverColor, string? ShelfLocation,
+    bool IsActive = true);
+
+public record CopyCreateDto([Required] string CopyCode, string? ShelfLocation, string? Condition, string? Status);
+public record CopyUpdateDto(string? ShelfLocation, string? Condition, string? Status);
+
+// ---------- P2: Loans ----------
+public record RegisterLoanRequest([Required] int BookId, string? Note);
+public record RejectLoanRequest([Required] string Reason);
+public record ReturnLoanRequest(string? LoanCode, string? CopyCode, string? Condition, string? Note);
+public record FinePayRequest(string? PaymentMethod, string? Note);
+public record FineWaiveRequest([Required] string Reason);
+
+// Trạng thái suy diễn cho hiển thị: thêm "Overdue" khi Borrowed + DueDate < hôm nay (giờ VN).
+public record LoanDto(
+    int Id, string LoanCode, string Status, string DisplayStatus,
+    int StudentId, string StudentName, string StudentCode, string? ClassCode,
+    int? BookId, string BookTitle, string Author, string? CoverColor,
+    string? CopyCode, string? ShelfLocation,
+    DateTime RegistrationDate, DateTime? ApprovedDate, int? ApprovedById,
+    DateTime? PickupDeadline, DateTime? BorrowDate, DateTime? DueDate, DateTime? ReturnDate,
+    int RenewalCount, string? Note, string? Reason,
+    int DaysRemaining, bool IsOverdue, int OverdueDays,
+    decimal? FineAmount, string? FineStatus, int? FineId);
+
+/// <summary>Kết quả xử lý trả sách: tóm tắt để thủ thư xác nhận, có breakdown phạt.</summary>
+public record ReturnResultDto(
+    LoanDto Loan, int OverdueDays, decimal DailyRate, decimal FineAmount,
+    int? FineId, string Message);
+
+/// <summary>Danh sách kiểm tra đủ điều kiện mượn — hiển thị lý do chặn trước khi sinh viên bấm đăng ký.</summary>
+public record EligibilityDto(
+    bool Eligible, List<EligibilityCheckDto> Checks,
+    int ActiveCount, int MaxBooks, bool HasOverdue, bool HasUnpaidFine,
+    decimal UnpaidFineTotal, DateTime? CardExpiresAt);
+
+public record EligibilityCheckDto(string Code, string Label, bool Passed, string? Detail);
+
+// ---------- P2: Fines ----------
+public record FineDto(
+    int Id, int LoanId, string LoanCode, int StudentId,
+    string StudentName, string StudentCode, string BookTitle, string? CopyCode,
+    int OverdueDays, decimal DailyRate, decimal Amount,
+    string? Reason, string Status, DateTime CreatedAt,
+    DateTime? DueDate, DateTime? ReturnDate,
+    DateTime? PaidDate, string? PaymentMethod, int? CollectedById, int? WaivedById, string? Note);
+
+// ---------- P2: Notifications ----------
+public record NotificationDto(
+    int Id, string Type, string Title, string Message,
+    string? RelatedEntity, int? RelatedId, bool IsRead, DateTime CreatedAt);
+
+// ---------- Common ----------
+public record PagedResult<T>(List<T> Items, int TotalCount, int Page, int PageSize, int TotalPages);
+
+public record DashboardDto(
+    int TotalTitles, int TotalCopies, int AvailableCopies,
+    int ActiveLoans, int PendingApprovals, int ApprovedWaitingPickup, int OverdueLoans,
+    int UnpaidFines, decimal UnpaidFineAmount, int ReturnsToday,
+    int TotalUsers, int TotalCategories);
+
+public record ErrorResponse(string Code, string Message, object? Details = null);

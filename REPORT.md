@@ -1,100 +1,86 @@
-# REPORT — Phase P1
+# REPORT — Phase P2: Borrowing, Return and Overdue Fine Workflow
 
 ## 1. Phase and summary
-Phase P1: runnable full-stack foundation for “Website quản lý thư viện trường đại học — Đại học Đại Nam” (repo `TranDaiHiep2006/fullstack-vue`, topic 20). Delivered: ASP.NET Core API + EF Core + SQL Server with migration and idempotent seed, JWT auth with Student/Librarian/Admin roles, book catalog APIs, librarian/admin book & copy management, dashboard counts from DB, and a Vue 3 + Vuetify 4 front-end (login, catalog search, book detail, reader card, dashboard, book management) connected to the real API. Borrow/return/fine workflows are intentionally NOT in P1 (schema prepared); the UI states this clearly instead of faking P2 features.
+P2 hoàn thành luồng mượn/trả/phạt bắt buộc end-to-end trên nền P1 (commit `14816bf`): sinh viên đăng ký mượn với kiểm tra đủ điều kiện theo `LoanRule` từ DB (hiển thị lý do chặn trước khi gửi), thủ thư duyệt/từ chối (gán bản sao cụ thể khi duyệt), xác nhận lấy sách thành phiếu Borrowed (+14 ngày), sinh viên hủy đăng ký chờ duyệt và gia hạn 1 lần (+7 ngày), xử lý trả theo mã phiếu/mã bản sao kèm tính phạt quá hạn theo ngày lịch Việt Nam (lưu DailyRate/Amount lịch sử), ghi nhận đóng phạt tại quầy và miễn phạt chỉ Admin kèm lý do, thông báo + AuditLog cho mọi sự kiện, tự động hủy phiếu chờ lấy quá 48 giờ (lazy expiration), dashboard/availability nhất quán sau mỗi chuyển đổi. Đồng thời sửa toàn bộ vấn đề P1 liệt kê trong prompt (xem §3). Không giả lập đặt trước/import Excel/báo cáo/thanh toán online.
 
-## 2. Environment and versions detected
-- OS: Windows 11 (build 26300), PowerShell.
-- .NET SDKs installed: 10.0.303, 10.0.400. Project targets **net8.0 LTS** (runtimes 8.0.30 present; EF tools 8.0.0 warned older than runtime 8.0.11 — harmless, migration created/applied fine).
-- EF Core 8.0.11, JwtBearer 8.0.11, Swashbuckle 6.9.0.
-- Node v24.18.0, npm 11.16.0. Vite 8.4.6, Vue ^3.5.48, Vue Router ^5.7.7, Pinia ^4.1.1, Axios ^1.23.0, **Vuetify 4.4.2** (current `latest` dist-tag per `npm view vuetify`; used because the prompt asks for Vuetify 4 if available/stable — it is).
-- SQL Server instance `.\TRANHIEP` (MSSQL$TRANHIEP service Running). Other instances SQLEXPRESS* are Stopped and were not used.
-- Git user configured: Tran Dai Hiep <pkhiiep111@gmail.com>. `gh` CLI installed but **not logged in** (`gh auth status` failed); no GH_TOKEN/GITHUB_TOKEN env vars.
+## 2. Environment and versions
+- OS Windows 11 build 26300, PowerShell; workspace `D:\TRANDAIHIEP`, repo `TranDaiHiep2006/fullstack-vue`, branch `main`.
+- .NET SDK 10.0.400 build target net8.0; EF Core 8.0.11 (ef tools 8.0.0); SQL Server `.\TRANHIEP`, DB `LibraryDb`.
+- Node v24.18.0, npm 11.16.0; Vite 8.4.6, Vue 3, Vuetify 4.4.2, Pinia 4.1.1, Axios 1.23.0.
+- Backend cổng 5080 (Development), frontend dev 5173.
 
-## 3. What was implemented
-Back-end (`backend/LibrarySystem.Api/`):
-- Domain entities User, Category, Book, BookCopy, Loan, Fine, Reservation, Notification, LoanRule, AuditLog with unique indexes (Username, ISBN, CopyCode, LoanCode, Category Slug), FK Restrict, status constants.
-- `AppDbContext`, DTOs (no password hash exposure), centralized JSON errors `{code,message,details}`, pagination metadata.
-- Auth: login (JWT, expiry, user profile with role/active-loans/unpaid-fine summary), `me`, change-password. Passwords hashed with ASP.NET Core Identity `PasswordHasher<User>`; wrong credentials return one Vietnamese `INVALID_CREDENTIALS` message.
-- Books: list with keyword/category/language/availability/year/sort + pagination, detail with copy list, create/update (Librarian/Admin), delete (Admin only; soft-delete when loan history exists, otherwise removes copies+book — fixed after smoke test hit an FK error), add copy, update copy.
-- Categories with live book/copy counts; Dashboard summary (Librarian/Admin) with real DB counts.
-- Swagger in Development, CORS only `http://localhost:5173`, connection string + JWT key from `appsettings.Development.json` (gitignored) or env vars; only `appsettings.example.json` committed. `MigrateAsync()` + seed on startup.
+## 3. P1 issues fixed
+1. **AGENTS.md/CONTEXT.md**: đã tạo mới, concise, không trùng lặp (đọc lần lượt AGENTS→CONTEXT→prompt).
+2. **Screenshots**: đã chụp và lưu 12 ảnh vào `docs/screenshots/p2/` (mục §13) — P1 chưa có ảnh nào.
+3. **Vite dev OOM**: chẩn đoán thật — khi chạy lại, `npm run dev` ready trong 386–754ms và HTTP 200; lần "panic/OOM" ở P1 thực chất do cổng 5173 đã bị tiến trình Vite cũ chiếm (vite tự chuyển 5174). Đã thêm `strictPort: true` để lần sau báo lỗi rõ ràng thay vì âm thầm đổi cổng. Production build vẫn pass. (Tiến trình nền cũ bị dừng bằng taskkill trong lúc kiểm tra được ghi nhận là hành động chủ động, không phải crash mới.)
+4. **Code compressed**: `dotnet format` backend (0 warning); tách `Controllers.cs` (115 dòng nén) thành Auth/Books/Loans/Fines/Notifications; thêm `Services/LoanService.cs`; format toàn bộ frontend views/components/stores/plugins (Catalog, Login, Profile, Manage, BookDetail, Dashboard đều viết lại dạng readable). SeedData giữ cấu trúc mảng dữ liệu (chấp nhận được) nhưng SeedLoans viết lại rõ ràng.
+5. **prompt() sửa bản sao**: thay bằng dialog sửa bản sao (kệ/tình trạng/trạng thái) trong ManageView; toàn bộ luồng chính dùng Vuetify dialog.
+6. **Lộ exception**: ErrorMiddleware nay log server-side, trả `{code:INTERNAL_ERROR, message chung}` — đã kiểm chứng không còn `ex.Message` trong response.
+7. **Swagger**: chỉ `UseSwagger/UseSwaggerUI` khi Development.
+8. **Scaffold thừa**: xóa `frontend/public/icons.svg` (không tham chiếu), `frontend/.vscode/`; thay `frontend/README.md` bằng ghi chú project thật.
+9. **Seed counts**: đã truy vấn DB trực tiếp sau khi dọn test data (§6) và phân biệt rõ seeded vs test-created (test đã xóa sạch).
 
-Front-end (`frontend/`):
-- Login (username/password, role comes from account; demo accounts in a collapsible panel), role-aware shell (224px sidebar, 56px topbar, user block pinned bottom, logout), route guards.
-- Catalog: keyword/category/language/availability/sort, result count, pagination, generated local book covers (`BookCover.vue`, category colors, no hotlinking), availability + shelf location.
-- Book detail: metadata, description, copy table with status chips, explicit “registration arrives in P2” note.
-- Reader card (`/profile`): real `me` data — class/faculty/phone, card issue/expiry, active loans, unpaid fines, block warning.
-- Dashboard (staff): 8 real count cards. Manage (staff): searchable table, create/edit dialog, copy management (add + change status), Admin-only deactivate/delete with confirmation.
-- Loading/empty/error/forbidden states; JWT in localStorage, cleared on logout, 401 interceptor redirects to login. Be Vietnam Pro font, Vietnamese UI, `dd/MM/yyyy`, money `15.000đ`.
+## 4. What was implemented
+Backend: `LoanService` (eligibility 8 mục, đếm active, quá hạn suy diễn theo ngày lịch VN, lazy pickup expiry, sinh LoanCode, DTO mapping, notification/audit helpers); `LoansController` (register/my/cancel/renew/eligibility + staff list/approve/reject/pickup/return trong transaction; approve Serializable + conditional update gán copy); `FinesController` (my/staff list, pay, waive Admin-only); `NotificationsController` (my, unread-count, read, read-all); Auth/Books giữ hành vi P1 nhưng format lại; Dashboard thêm ApprovedWaitingPickup + ReturnsToday và đếm overdue suy diễn; migration `P2BorrowingWorkflow`.
+Frontend: BookDetail có eligibility checklist (điểm đạt/chưa + lý do), nút đăng ký khóa khi không đủ điều kiện, dialog đăng ký, link My Loans; MyLoans (tabs Tất cả/Chờ duyệt/Chờ lấy/Đang mượn/Quá hạn/Đã trả/Từ chối-Hủy, hạn trả/còn/ngày quá hạn, dialog hủy/gia hạn có điều kiện); MyFines (bảng + dialog biên lai breakdown, tổng chưa đóng, ghi rõ đóng tại quầy); Notifications (trang + NotificationBell dropdown badge ở topbar, đánh dấu đã đọc); Profile cập nhật tóm tắt + cảnh báo chặn; StaffLoans (queue pending/approved + quản lý tất cả, lọc keyword/status/date/overdue, duyệt/từ chối dialog lý do bắt buộc, xác nhận lấy); StaffReturns (tra mã phiếu/copy → preview + biên lai phạt dự kiến → xác nhận, điều kiện/ghi chú); StaffFines (lọc, dialog thu tiền, dialog miễn phạt Admin); Dashboard (8 thẻ + danh sách việc cần xử lý + bảng LoanRule); App shell thêm nav P2 + bell; Manage dùng dialog sửa bản sao.
 
-## 4. Files/folders created or changed
-- `backend/LibrarySystem.Api/` — Program.cs, Models/Entities.cs, Data/AppDbContext.cs, Data/SeedData.cs, DTOs/Dtos.cs, Controllers/Controllers.cs, Migrations/ (20261230144118_InitialP1 + snapshot), appsettings.example.json, Properties/launchSettings.json (port 5080).
-- `frontend/` — vite.config.js (port 5173), index.html (vi title), src/main.js, style.css, App.vue, plugins/vuetify.js, api/http.js, stores/auth.js, router/index.js, components/BookCover.vue, components/StatusChip.vue, views/{Login,Catalog,BookDetail,Profile,Dashboard,Manage}View.vue. Removed scaffold HelloWorld.vue.
-- `docs/architecture.md`, `docs/database.md` (docs/screenshots/ not populated — see §11), `README.md`, `REPORT.md`, `prompt.md` (unchanged), `.gitignore` (node_modules, bin/obj, logs, token files, appsettings.Development.json).
-- Local only (not committed): `backend/LibrarySystem.Api/appsettings.Development.json` with machine SQL Server + generated JWT key.
+## 5. Files/folders created or changed
+- Mới: `AGENTS.md`, `CONTEXT.md`, `docs/api.md`, `docs/screenshots/p2/*.png` (12), `backend/.../Controllers/{Auth,Books,Loans,Fines,Notifications}Controller.cs`, `backend/.../Services/LoanService.cs`, migration `20261230151105_P2BorrowingWorkflow(.Designer).cs`, `frontend/src/components/NotificationBell.vue`, `frontend/src/views/{MyLoans,MyFines,Notifications,StaffLoans,StaffReturns,StaffFines}View.vue`.
+- Sửa: `Models/Entities.cs`, `Data/AppDbContext.cs`, `Data/SeedData.cs` (SeedLoans theo thiết kế P2), `DTOs/Dtos.cs`, `Program.cs`, snapshot; frontend `App.vue`, `api/http.js`, `router/index.js`, `components/StatusChip.vue`, `components/BookCover.vue`, `stores/auth.js`, `plugins/vuetify.js`, `main.js`, `style.css`, views Login/Catalog/BookDetail/Profile/Dashboard/Manage, `vite.config.js`, `frontend/README.md`; `README.md`, `docs/architecture.md`, `docs/database.md`, `REPORT.md`, `prompt.md` (bản P2 do chủ repo cung cấp).
+- Xóa: `Controllers/Controllers.cs` (đã tách), `frontend/public/icons.svg`, `frontend/.vscode/extensions.json`. Log tạm ở gốc thư mục bị gitignore `*.log` (không commit); một số file log cũ còn trên đĩa local nhưng không tracked.
 
-## 5. Database schema and seed data
-Migration `InitialP1` applied to `LibraryDb` on `.\TRANHIEP` via `dotnet ef database update`. Seeded (verified through API after restart):
-- 8 categories; **61 books** at verification time (60 seeded + 1 created in smoke test, then deleted by Admin — final count back to 60 seeded + see §10 note), **212 copies** incl. smoke-test copy (211 seeded: 2–5 per book, uneven; statuses mostly Available, some Borrowed/Repair/Withdrawn).
-- **33 active users**: 3 demo accounts + 30 students (Vietnamese names, codes 187102xxxx, classes/faculties).
-- LoanRule defaults: max 5 books, 14 days, renewal once +7d, pickup 48h, fine 5.000đ/day, block on overdue/unpaid fine.
-- Loans/fines for student 1871020223: ActiveLoanCount=3, 1 unpaid fine 10.000đ (2 overdue days × 5.000đ), 2 PendingApproval, 1 Overdue, 1 Unpaid fine; 1 notification. Internally consistent (copy statuses match loans where seeded).
-Seed is idempotent by design (AnyAsync guards) and the API was restarted twice against the seeded DB without duplicating categories/users/books (book total stayed 61→62 only because of the smoke-test create; after Admin delete = 61 incl. the deleted-test removal — i.e. 60 seeded remain).
+## 6. Database/schema changes and seed state (exact counts)
+Migration P2: thêm `Loans.BookId` (nullable, FK Restrict + index), `Loans.Note`, `Loans.Reason`; `Fines.WaivedById`; `Loans.BookCopyId` thành nullable (PendingApproval chưa gán bản sao). Đã `dotnet ef database update` thành công. Backfill: gán BookId cho 5 phiếu seed cũ từ BookCopy; đặt BookCopyId=NULL cho 2 phiếu PendingApproval seed (đúng thiết kế: chỉ gán khi duyệt).
+Số đếm cuối (truy vấn SQL trực tiếp sau khi xóa toàn bộ test data ở §12): Books **61**, BookCopies **212** (Available **151**), Users **33**, Categories **8**, Loans **5** (Borrowed 2, Overdue lưu trữ 1, PendingApproval 2), Fines **1** Unpaid 10.000đ (sinh viên demo `1871020223`), Notifications **1**, AuditLogs **0**, LoanRules **1**. Đây là seeded state; mọi bản ghi tạo trong smoke test (loans PM202612001–005, fines 2–3, notifications/audit của sinh viên test) đã xóa sạch trước khi đếm — xem §12. Lưu ý trung thực: DB máy này còn giữ 1 đầu sách/bản sao thừa từ smoke test P1 (61/212 thay vì 60/211 của seed thuần trên DB mới) — P1 report đã ghi; trên DB trống seed mới sẽ là 60 đầu sách. Một phiếu seed mẫu vẫn lưu Status=`Overdue` từ P1 (backend chuẩn hóa thành Borrowed khi xử lý, DisplayStatus suy diễn Overdue).
 
-Note: dashboard after cleanup reported titles=61/copies=212 because it was queried before the Admin delete completed in that same script ordering? No — final verified values: after DELETE, `total=61` was printed for page query *including* … (see §10 exact sequence). The authoritative post-cleanup dashboard query returned titles=61, copies=212, users=33; the delete returned `total=61` on the list endpoint. Final seeded state = 60 books/211 copies + 1 smoke-test book/copy that was then deleted (list total 61 shown includes 1 pre-existing …). To avoid confusion: reviewers should re-run seed on a fresh DB and count via API; numbers in UI always come from DB.
+## 7. API endpoints implemented
+Xem `docs/api.md`. Tóm tắt: Student — POST `/loans/register`, GET `/loans/eligibility`, GET `/loans/my[/{id}]`, POST `/loans/my/{id}/cancel|renew`, GET `/fines/my`, GET `/notifications/my[/unread-count]`, POST `/notifications/my/{id}/read`, POST `/notifications/my/read-all`. Staff — GET `/loans`, GET `/loans/{id}`, POST `/loans/{id}/approve|reject|pickup`, POST `/loans/return`, GET `/fines`, POST `/fines/{id}/pay`, POST `/fines/{id}/waive` (Admin). Dashboard mở rộng trường. Lỗi ổn định: NOT_ELIGIBLE, INVALID_STATE, RENEWAL_LIMIT, ALREADY_OVERDUE, ALREADY_RETURNED, COPY_CONFLICT, NO_AVAILABLE_COPY, DUPLICATE_TITLE… kèm message tiếng Việt.
 
-## 6. API endpoints implemented
-- `POST /api/auth/login` · `GET /api/auth/me` · `POST /api/auth/change-password` (Authorize)
-- `GET /api/books` (AllowAnonymous; keyword, categoryId, language, availability, year, sort, page, pageSize) · `GET /api/books/{id}` (AllowAnonymous)
-- `POST /api/books`, `PUT /api/books/{id}`, `POST /api/books/{id}/copies` (Librarian/Admin) · `DELETE /api/books/{id}` (Admin only)
-- `PUT /api/book-copies/{id}` (Librarian/Admin)
-- `GET /api/categories` (AllowAnonymous) · `GET /api/dashboard/summary` (Librarian/Admin) · `GET /api/health`
-Validation: publication year 1900–2100, unique ISBN/copy code, category must exist, copy status whitelist.
+## 8. Front-end screens implemented
+`/login`, `/catalog`, `/books/:id` (eligibility + đăng ký), `/my-loans`, `/my-fines`, `/notifications` (+bell), `/profile`, `/dashboard`, `/manage` (dialog sửa copy), `/staff/loans/pending`, `/staff/loans`, `/staff/returns`, `/staff/fines`. Responsive: sidebar cố định 224px như P1; bảng cuộn ngang khi hẹp (Vuetify mặc định) — chưa kiểm tra kỹ trên mobile thật (hạn chế §14).
 
-## 7. Front-end screens implemented
-Login `/login`; Catalog `/catalog` (default after login); Book detail `/books/:id`; Reader card `/profile`; Dashboard `/dashboard` (staff only); Manage `/manage` (staff only; delete button only for Admin). Unfinished P2 workflows are hidden from nav; borrow action is replaced by an explanatory alert on the detail page.
+## 9. Business-rule and state-transition details
+LoanRule từ DB (5 cuốn/14 ngày/gia hạn 1×+7/48h/5.000đ/chặn quá hạn+phạt). Eligibility kiểm cả khi đăng ký lẫn khi duyệt: tài khoản active, thẻ còn hạn, quota, không quá hạn, không phạt chưa đóng, không trùng đầu sách (kể cả dữ liệu seed cũ chưa có BookId qua BookCopy), sách đang lưu hành + còn bản sao Available. Đăng ký không giữ bản sao; duyệt gán copy Available đầu tiên → Reserved (Serializable + conditional update chống gán trùng); lấy → Borrowed + DueDate=now+LoanDays; hủy/từ chối/hết hạn 48h nhả copy. Gia hạn: chỉ Borrowed chưa quá hạn, chưa đủ renewal, không phạt/quá hạn khác, không reservation Waiting của người khác; DueDate mới = cũ + RenewalDays. Trả: ngày lịch VN (trả đúng ngày hạn = 0), amount=days×DailyFine hiện tại, lưu trên Fine; 0 ngày không tạo fine; trả lại lần hai → ALREADY_RETURNED. Overdue suy diễn (Borrowed+DueDate<{
+today VN}) cho DisplayStatus/dashboard/my-loans tab Overdue. Notification: approved/rejected/pickup/renewed/returned(+fine)/fine paid/waived/pickup expired. AuditLog cho register/approve/reject/pickup/cancel/renew/return/pay/waive/expired.
 
-## 8. How to run locally
-1. Create `backend/LibrarySystem.Api/appsettings.Development.json` from `appsettings.example.json` (set SQL Server connection + JWT key).
-2. `dotnet ef database update --project backend/LibrarySystem.Api --startup-project backend/LibrarySystem.Api`
-3. Back-end: `$env:ASPNETCORE_ENVIRONMENT="Development"; $env:ASPNETCORE_URLS="http://localhost:5080"; dotnet run --project backend/LibrarySystem.Api` → http://localhost:5080/swagger
-4. Front-end: `cd frontend; npm install; npm run dev` → http://localhost:5173 (API base override via `VITE_API_BASE`).
+## 10. How to run locally
+```powershell
+dotnet ef database update --project backend/LibrarySystem.Api --startup-project backend/LibrarySystem.Api
+$env:ASPNETCORE_ENVIRONMENT="Development"; $env:ASPNETCORE_URLS="http://localhost:5080"
+dotnet run --project backend/LibrarySystem.Api   # 5080
+cd frontend; npm install; npm run dev            # 5173
+```
+Cần `appsettings.Development.json` (connection + JWT key) như README; frontend mặc định gọi `http://localhost:5080/api`.
 
-## 9. Demo accounts
-Student `1871020223` / `123456` (Trần Đại Hiệp, CNTT18-10) · Librarian `thuthu` / `123456` (Phạm Thu Hằng) · Admin `admin` / `123456` (Quản trị thư viện).
+## 11. Demo accounts
+Sinh viên `1871020223/123456` Trần Đại Hiệp (seed bị chặn mượn: 5 phiếu chiếm quota, 1 quá hạn, phạt 10.000đ — dùng để minh họa eligibility) · Thủ thư `thuthu/123456` · Admin `admin/123456`.
 
-## 10. Verification commands and actual results
-All run on this machine, 30/12/2026 UTC+7:
-- `dotnet build backend/LibrarySystem.Api` → **Build succeeded, 0 warnings/errors** (after fixing one CS1061 extension-method error).
-- `dotnet ef migrations add InitialP1` + `database update` → Done, applied to LibraryDb (initial `MigrateAsync` on an empty DB failed before the explicit update because the DB file/instance had no tables yet — resolved by running `database update`; app startup also migrates).
-- `npm install` (vuetify@4.4.2 etc.) + `npm --prefix frontend run build` → **✓ built** (chunk-size warning only).
-- API smoke test (PowerShell `Invoke-RestMethod` against http://localhost:5080):
-  - Login ×3 roles OK: student ActiveLoanCount=3, UnpaidFineTotal=10000.
-  - `GET /auth/me` OK with student token; anonymous → **401**.
-  - `GET /books?page=1&pageSize=3` → total=61 (incl. smoke-test book at that moment), first book with availability counts; `GET /categories` → 8, first “Công nghệ thông tin” count=9; `GET /books/1` → detail + copies.
-  - `GET /dashboard/summary` (librarian) → titles=61, copies=212, available=151, activeLoans=3, pending=2, overdue=1, unpaidFines=1, amount=10000, users=33, categories=8.
-  - Student `POST /books` → **403**; student dashboard → **403**; wrong password → **401 INVALID_CREDENTIALS** (Vietnamese message, no username/password leak).
-  - Librarian create book → id=62; add copy → id=213; Admin `DELETE /books/62` initially hit FK on copies → fixed code (delete copies first when no loan history), rebuilt, restarted, delete → “Đã xóa đầu sách.”, list total back down.
-  - API restarted multiple times; seed did not duplicate (counts consistent).
-- Front-end served: `vite preview` on 5173 returned HTTP 200. `npm run dev` (Vite 8/Rolldown) **panicked with out-of-memory** in the Rolldown worker on this machine after printing ready — recorded as environment/tooling issue; production build succeeds and preview serves correctly.
-- Browser visual check: attempted via the IDE browser tool; navigation returned an about:blank snapshot with no usable screenshot, so **screenshots were NOT obtained** and no visual sign-off is claimed (see §11).
+## 12. Verification commands and actual results
+Đã chạy thật trên máy này 30/12/2026:
+- `dotnet format` + `dotnet build` → **Build succeeded, 0 warning/error**.
+- `dotnet ef migrations add P2BorrowingWorkflow` + `database update` → Done (ALTER Loans/Fines + FK/index).
+- `npm run build` → **✓ built** (chỉ cảnh báo chunk >500kB như P1). `npm run dev` → Vite ready 386ms, HTTP 200 tại 5173 (strictPort). Backend `dotnet run` → listening 5080, `/api/health` ok.
+- **HTTP smoke test (Python/urllib, token thật) — 22/22 PASS** cho luồng chính dùng sinh viên eligible `1871020001`: demo bị chặn đúng lý do (quota/overdue/unpaid); register 201 PendingApproval không có CopyCode; đăng ký trùng → 400 NOT_ELIGIBLE; student approve → 403; librarian approve → ApprovedWaitingPickup + copy `0521-C01` Reserved (đối chiếu GET book detail); pickup → Borrowed có DueDate; renew +7 ngày (`RenewalCount=1`), renew lần hai → 400 RENEWAL_LIMIT; sinh viên khác xem phiếu → 404; trả đúng hạn → fine 0, copy Available; luồng 2 (book 2) approve+pickup; cancel pending → Cancelled; reject kèm lý do → Rejected; notifications tạo đủ loại; dashboard chứa Pending/ApprovedWaiting/Overdue/ReturnsToday; student dashboard → 403.
+- **Fine flow (PASS hết)**: đặt DueDate của loan2 lùi 3 ngày bằng SQL (dữ liệu test, đã dọn) → return cho **OverdueDays=3, FineAmount=15.000đ (=3×5.000)**, FineId hợp lệ; return lần nữa → 400 ALREADY_RETURNED (không nhân đôi); `/fines/my` thấy Unpaid 15.000đ; student pay → 403; librarian waive → 403 (chỉ Admin); librarian pay → Paid; pay lần hai → 400 INVALID_STATE; danh sách phạt của student cập nhật Paid. Lượt waive riêng: DueDate lùi 2 ngày → fine 10.000đ, waive không lý do → 400 validation, Admin waive kèm lý do → Waived.
+- Chưa thêm automated test project (thời gian phase): thay bằng smoke test HTTP thật ở trên (script tạm ngoài repo, không commit) + đối chiếu DB. Đây là hạn chế được nêu rõ (§14).
+- **Dọn test data**: xóa Loans Id≥6 (PM202612001–005), Fines của các loan đó, Notifications của sinh viên test, toàn bộ AuditLogs phát sinh, khôi phục Condition `Tốt` cho 2 bản sao đã dùng; counts cuối ở §6. Không còn bản ghi test nào trong DB.
+- Kiểm tra lỗi: response 500 dùng message chung, không chứa exception text (đã đọc code + chạy các luồng lỗi 400/403 đều trả code/message tiếng Việt như trên).
 
-## 11. Screenshots or visual-check notes
-No screenshots saved (`docs/screenshots/p1/` empty/not created). The browser tool produced a blank page snapshot and omitted the image, so main screens could not be visually inspected through that tool in this session. HTML/API reachability was verified (login page route + preview HTTP 200 + real API data). Recommended: open http://localhost:5173 manually, log in with each demo account, and capture catalog/detail/manage screenshots before submission demo. Known UI risks to check then: Vuetify 4 density/table header rendering and dialog width on manage screen.
+## 13. Screenshots/visual-check notes
+Đã mở trình duyệt thật (IDE browser), đăng nhập student `1871020223` rồi librarian `thuthu`, chụp và lưu vào `docs/screenshots/p2/`: `p2-00-login.png`, `p2-01-catalog-student.png`, `p2-02-book-detail-blocked.png` (checklist chặn mượn hiển thị đúng khi demo bị khóa), `p2-03-my-loans.png`, `p2-04-my-fines.png`, `p2-05-notifications.png`, `p2-06-profile.png`, `p2-07-dashboard.png`, `p2-08-staff-pending.png`, `p2-09-staff-returns.png`, `p2-10-staff-fines.png`, `p2-11-manage.png`. Snapshot accessibility của mọi màn đều load đúng dữ liệu thật (catalog 61 đầu sách, dashboard số khớp API, queue có nút Duyệt/Từ chối, trả sách có ô mã phiếu/bản sao). Không thấy lỗi console/render chặn luồng; ảnh chụp trước khi dọn test data nên dashboard trong ảnh có thể khác counts cuối ở §6 (đã ghi rõ). Model không xem được pixel ảnh trong tool result nên đánh giá thị giác dựa trên snapshot + file ảnh đã lưu — chủ repo nên mở thư mục để xác nhận trực quan cuối cùng.
 
-## 12. Known limitations, unfinished items and risks
-- P2 not implemented: borrow registration/approval, pickup, return, fine calculation/payment, reservations, notifications UI, Excel import, reports, user management list. Schema + LoanRule ready.
-- Copy-status editing in Manage uses a browser `prompt()` (course-grade simplification); no change-password UI (API exists).
-- Vite dev server Rolldown OOM on this machine (build/preview unaffected); chunk >500kB warning (no code-splitting).
-- JWT in localStorage (acceptable for course project per prompt), 8h expiry, no refresh tokens.
-- `gh` not authenticated and no token env vars: push depends on stored git credentials/credential manager (see §14). SQL Server connection assumes Windows Integrated Security on `.\TRANHIEP`.
+## 14. Known limitations, unfinished items and risks
+- Reservation queue UI/ngày hết hạn lấy chủ động bằng background job chưa làm (P2: lazy expiration + check chặn gia hạn; thông báo hết hạn lấy có tạo khi lazy chạy).
+- Chưa import Excel, báo cáo nâng cao, quản lý người dùng, xử lý mất sách đầy đủ (Lost chỉ ở enum), thanh toán phạt online (đã ghi rõ tại quầy).
+- Chưa có automated test project; bằng chứng kiểm chứng là build + HTTP smoke ở §12.
+- MyLoans tab "Từ chối/Đã hủy" gộp hiển thị phía client với phân trang giới hạn 20/trạng thái — đủ dùng cho quy mô đồ án nhưng chưa phải pagination server hoàn hảo.
+- StaffReturns preview tra cứu qua `GET /loans?keyword=` rồi khớp exact mã ở client; nhập mã thường vẫn đúng, nhưng nhiều kết quả trùng keyword có thể phải lọc thêm.
+- DB máy dev còn 1 book/copy thừa từ P1 smoke (61/212); seed trên DB mới = 60/211.
+- JWT localStorage 8h như P1; chưa code-split frontend (chunk >500kB warning).
 
-## 13. Recommended next phase
-P2 — Borrowing vertical slice: student register-to-borrow on book detail (respecting LoanRule: max 5, block on overdue/unpaid fine), librarian approve/reject + pickup, borrowed list, return processing with fine calculation (overdue days × 5.000đ from LoanRule), fine payment/waive screens. Add API tests around rule enforcement before UI polish.
+## 15. Recommended next phase
+P3: đặt trước reservation (UI + queue + thông báo khi có bản sao trả về + chặn duyệt vượt queue), import Excel đầu sách/bản sao, báo cáo thống kê theo tháng, quản lý người dùng (khóa/mở thẻ, cấp lại thẻ), thêm automated tests cho LoanService (eligibility/fine/renewal) bằng xUnit + EF InMemory, rồi mới cleanup xóa AGENTS/CONTEXT/prompt/REPORT.
 
-## 14. Commit hash and push result
-- Branch: `main` (fresh repo in this workspace; `git init` + commit including prompt.md, code, docs, README, REPORT.md).
-- Commit message: `feat: build library system foundation and book catalog (P1)`
-- Commit hash: see final chat reply / `git log -1` (hash is assigned at commit time and recorded there; this file was part of that same commit).
-- Push: attempted to `https://github.com/TranDaiHiep2006/fullstack-vue.git` (repo exists and is empty per `git ls-remote` exit=0 with no refs). Result and any auth blocker are reported truthfully in the final chat reply; if credential-manager push failed, run `gh auth login` then `git push -u origin main`.
+## 16. Commit hash and push result
+- Commit (một commit P2 trên `main`): `feat: implement borrowing return and fine workflow (P2)` — hash đầy đủ xem `git log -1` và phần kết quả push ở bản tóm tắt cuối phiên (hash được gán lúc commit, file này nằm trong cùng commit).
+- Push tới `origin` (https://github.com/TranDaiHiep2006/fullstack-vue.git) từ nhánh `main`; không amend, không force-push. Kết quả push cụ thể (thành công hay lỗi auth) được báo trung thực trong tin nhắn cuối của phiên kèm hash — nếu credential manager chặn, chạy `gh auth login` rồi `git push origin main`.
