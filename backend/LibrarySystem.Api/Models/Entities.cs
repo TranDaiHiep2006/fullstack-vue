@@ -1,0 +1,37 @@
+namespace LibrarySystem.Api.Models;
+
+public static class Roles { public const string Student="Student", Librarian="Librarian", Admin="Admin"; }
+public static class CopyStatuses { public const string Available="Available", Borrowed="Borrowed", Reserved="Reserved", Repair="Repair", Lost="Lost", Damaged="Damaged", Withdrawn="Withdrawn"; }
+public static class LoanStatuses { public const string PendingApproval="PendingApproval", ApprovedWaitingPickup="ApprovedWaitingPickup", Borrowed="Borrowed", Returned="Returned", Overdue="Overdue", Cancelled="Cancelled", Rejected="Rejected", Lost="Lost"; }
+public static class FineStatuses { public const string Unpaid="Unpaid", Paid="Paid", Waived="Waived"; }
+
+public class User {
+ public int Id{get;set;} public string Username{get;set;}=""; public string FullName{get;set;}=""; public string Email{get;set;}="";
+ public string PasswordHash{get;set;}=""; public string Role{get;set;}=Roles.Student; public string? ClassCode{get;set;} public string? Faculty{get;set;}
+ public string? Phone{get;set;} public DateTime? CardIssuedAt{get;set;} public DateTime? CardExpiresAt{get;set;} public bool IsActive{get;set;}=true;
+ public DateTime CreatedAt{get;set;}=DateTime.UtcNow; public DateTime UpdatedAt{get;set;}=DateTime.UtcNow;
+ public ICollection<Loan> Loans{get;set;}=new List<Loan>(); public ICollection<Fine> Fines{get;set;}=new List<Fine>(); public ICollection<Reservation> Reservations{get;set;}=new List<Reservation>(); public ICollection<Notification> Notifications{get;set;}=new List<Notification>();
+}
+public class Category { public int Id{get;set;} public string Name{get;set;}=""; public string Slug{get;set;}=""; public string? Description{get;set;} public int DisplayOrder{get;set;} public bool IsActive{get;set;}=true; public ICollection<Book> Books{get;set;}=new List<Book>(); }
+public class Book {
+ public int Id{get;set;} public string Title{get;set;}=""; public string Author{get;set;}=""; public string Isbn{get;set;}=""; public int CategoryId{get;set;} public Category? Category{get;set;}
+ public string? Publisher{get;set;} public int? PublicationYear{get;set;} public string Language{get;set;}="Tiếng Việt"; public int? PageCount{get;set;} public string? Description{get;set;}
+ public string? CoverColor{get;set;} public string? ShelfLocation{get;set;} public bool IsActive{get;set;}=true; public DateTime CreatedAt{get;set;}=DateTime.UtcNow; public DateTime UpdatedAt{get;set;}=DateTime.UtcNow;
+ public ICollection<BookCopy> Copies{get;set;}=new List<BookCopy>();
+}
+public class BookCopy {
+ public int Id{get;set;} public int BookId{get;set;} public Book? Book{get;set;} public string CopyCode{get;set;}=""; public string? ShelfLocation{get;set;} public string Condition{get;set;}="Tốt"; public string Status{get;set;}=CopyStatuses.Available;
+ public DateTime CreatedAt{get;set;}=DateTime.UtcNow;
+}
+public class Loan {
+ public int Id{get;set;} public string LoanCode{get;set;}=""; public int StudentId{get;set;} public User? Student{get;set;} public int BookCopyId{get;set;} public BookCopy? BookCopy{get;set;}
+ public DateTime RegistrationDate{get;set;}=DateTime.UtcNow; public DateTime? ApprovedDate{get;set;} public int? ApprovedById{get;set;} public DateTime? PickupDeadline{get;set;} public DateTime? BorrowDate{get;set;} public DateTime? DueDate{get;set;} public DateTime? ReturnDate{get;set;} public int RenewalCount{get;set;} public string Status{get;set;}=LoanStatuses.PendingApproval;
+ public ICollection<Fine> Fines{get;set;}=new List<Fine>();
+}
+public class Fine {
+ public int Id{get;set;} public int LoanId{get;set;} public Loan? Loan{get;set;} public int StudentId{get;set;} public User? Student{get;set;} public int OverdueDays{get;set;} public decimal DailyRate{get;set;}=5000; public decimal Amount{get;set;} public string? Reason{get;set;} public string Status{get;set;}=FineStatuses.Unpaid; public DateTime CreatedAt{get;set;}=DateTime.UtcNow; public DateTime? PaidDate{get;set;} public string? PaymentMethod{get;set;} public int? CollectedById{get;set;} public string? Note{get;set;}
+}
+public class Reservation { public int Id{get;set;} public int StudentId{get;set;} public int BookId{get;set;} public DateTime CreatedAt{get;set;}=DateTime.UtcNow; public DateTime? ExpiryDate{get;set;} public int QueuePosition{get;set;}=1; public string Status{get;set;}="Waiting"; }
+public class Notification { public int Id{get;set;} public int UserId{get;set;} public string Type{get;set;}=""; public string Title{get;set;}=""; public string Message{get;set;}=""; public string? RelatedEntity{get;set;} public int? RelatedId{get;set;} public bool IsRead{get;set;} public DateTime CreatedAt{get;set;}=DateTime.UtcNow; }
+public class LoanRule { public int Id{get;set;} public int MaxBooks{get;set;}=5; public int LoanDays{get;set;}=14; public int RenewalDays{get;set;}=7; public int MaxRenewals{get;set;}=1; public int PickupWindowHours{get;set;}=48; public decimal DailyFine{get;set;}=5000; public bool BlockOnOverdue{get;set;}=true; public bool BlockOnUnpaidFine{get;set;}=true; }
+public class AuditLog { public int Id{get;set;} public int ActorUserId{get;set;} public string Action{get;set;}=""; public string EntityType{get;set;}=""; public int? EntityId{get;set;} public string? Summary{get;set;} public DateTime CreatedAt{get;set;}=DateTime.UtcNow; }

@@ -1,0 +1,17 @@
+using System.ComponentModel.DataAnnotations;
+namespace LibrarySystem.Api.DTOs;
+public record LoginRequest([Required]string Username,[Required]string Password);
+public record ChangePasswordRequest([Required]string CurrentPassword,[Required] string NewPassword);
+public record UserDto(int Id,string Username,string FullName,string Email,string Role,string? ClassCode,string? Faculty,string? Phone,DateTime? CardIssuedAt,DateTime? CardExpiresAt,bool IsActive,int ActiveLoanCount,int UnpaidFineCount,decimal UnpaidFineTotal);
+public record LoginResponse(string Token,DateTime ExpiresAt,UserDto User);
+public record CategoryDto(int Id,string Name,string Slug,string? Description,int DisplayOrder,int BookCount,int CopyCount);
+public record BookListDto(int Id,string Title,string Author,string Isbn,int CategoryId,string? CategoryName,string? Publisher,int? PublicationYear,string Language,int? PageCount,string? CoverColor,string? ShelfLocation,int TotalCopies,int AvailableCopies,bool IsAvailable);
+public record BookCopyDto(int Id,int BookId,string CopyCode,string? ShelfLocation,string Condition,string Status);
+public record BookDetailDto(int Id,string Title,string Author,string Isbn,int CategoryId,string? CategoryName,string? Publisher,int? PublicationYear,string Language,int? PageCount,string? Description,string? CoverColor,string? ShelfLocation,int TotalCopies,int AvailableCopies,List<BookCopyDto> Copies);
+public record BookCreateDto([Required]string Title,[Required]string Author,[Required]string Isbn,[Required]int CategoryId,string? Publisher,int? PublicationYear,string? Language,int? PageCount,string? Description,string? CoverColor,string? ShelfLocation);
+public record BookUpdateDto([Required]string Title,[Required]string Author,[Required]string Isbn,[Required]int CategoryId,string? Publisher,int? PublicationYear,string? Language,int? PageCount,string? Description,string? CoverColor,string? ShelfLocation,bool IsActive=true);
+public record CopyCreateDto([Required]string CopyCode,string? ShelfLocation,string? Condition,string? Status);
+public record CopyUpdateDto(string? ShelfLocation,string? Condition,string? Status);
+public record PagedResult<T>(List<T> Items,int TotalCount,int Page,int PageSize,int TotalPages);
+public record DashboardDto(int TotalTitles,int TotalCopies,int AvailableCopies,int ActiveLoans,int PendingApprovals,int OverdueLoans,int UnpaidFines,decimal UnpaidFineAmount,int TotalUsers,int TotalCategories);
+public record ErrorResponse(string Code,string Message,object? Details=null);
