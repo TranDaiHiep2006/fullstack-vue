@@ -42,7 +42,7 @@
               <div class="meta mono">{{ f.CopyCode || '' }}</div>
             </td>
             <td>{{ fmtDate(f.CreatedAt) }}</td>
-            <td>{{ f.OverdueDays }} × {{ fmtMoney(f.DailyRate) }}</td>
+            <td><v-chip size="small" variant="tonal" :color="f.ChargeType === 'LostBook' ? 'deep-purple' : f.ChargeType === 'DamagedBook' ? 'orange' : 'error'" class="mb-1">{{ chargeLabel(f.ChargeType) }}</v-chip><div class="meta">{{ f.ChargeType === 'Overdue' ? (f.OverdueDays + ' × ' + fmtMoney(f.DailyRate)) : (f.Reason || 'Bồi thường') }}</div></td>
             <td class="font-weight-bold">{{ fmtMoney(f.Amount) }}</td>
             <td><StatusChip :status="f.Status" /></td>
             <td class="text-right text-nowrap">
@@ -98,7 +98,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { api, errMsg, fmtDate, fmtMoney } from '../api/http'
+import { api, errMsg, fmtDate, fmtMoney, chargeTypeLabel } from '../api/http'
 import { useAuth } from '../stores/auth'
 import StatusChip from '../components/StatusChip.vue'
 import VnDateInput from '../components/VnDateInput.vue'
@@ -182,5 +182,6 @@ async function confirmWaive() {
   } finally { busy.value = false }
 }
 
+function chargeLabel(t) { return chargeTypeLabel(t) }
 onMounted(load)
 </script>

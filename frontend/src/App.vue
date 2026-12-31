@@ -28,6 +28,10 @@
             <v-list-item title="Quản lý phạt" prepend-icon="mdi-cash-check" to="/staff/fines" />
             <v-list-item title="Quản lý bạn đọc" prepend-icon="mdi-account-group" to="/staff/readers" />
             <v-list-item title="Quản lý sách" prepend-icon="mdi-bookshelf" to="/manage" />
+            <v-list-item title="Nhập sách Excel" prepend-icon="mdi-file-excel-outline" to="/staff/import" />
+            <v-list-item title="Báo cáo & xuất file" prepend-icon="mdi-chart-bar" to="/staff/reports" />
+            <v-list-item title="Nhật ký kiểm toán" prepend-icon="mdi-clipboard-text-outline" to="/staff/audit-logs" />
+            <v-list-item title="Cài đặt & dữ liệu demo" prepend-icon="mdi-cog-outline" to="/staff/settings" />
           </template>
         </v-list>
         <template #append>
@@ -96,6 +100,10 @@ const titles = {
   '/staff/returns': 'Xử lý trả sách',
   '/staff/fines': 'Quản lý phạt',
   '/staff/readers': 'Quản lý bạn đọc',
+  '/staff/import': 'Nhập sách từ Excel',
+  '/staff/reports': 'Báo cáo & xuất file',
+  '/staff/audit-logs': 'Nhật ký kiểm toán',
+  '/staff/settings': 'Cài đặt & dữ liệu demo',
 }
 const title = computed(() => titles[route.path] || (route.path.startsWith('/books/') ? 'Chi tiết sách' : 'Thư viện'))
 const today = new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })

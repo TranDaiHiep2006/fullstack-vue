@@ -455,53 +455,133 @@ public class LoansController(AppDbContext db, LoanService loans) : ControllerBas
         int overdueDays = LoanService.OverdueDaysCalc(loan.DueDate, now);
         decimal amount = overdueDays * rule.DailyFine;
 
-        loan.Status = LoanStatuses.Returned;
-        loan.ReturnDate = now;
+        // P4 kết quả trả: Normal | Damaged | Lost (mặc định suy từ Condition cũ để tương thích P3)
+        string outcome = (req.Outcome ?? "").Trim();
+        if (string.IsNullOrWhiteSpace(outcome) && !string.IsNullOrWhiteSpace(req.Condition))
+        {
+            if (req.Condition.Contains("mất", StringComparison.OrdinalIgnoreCase)) outcome = "Lost";
+            else if (req.Condition.Contains("hư", StringComparison.OrdinalIgnoreCase) || req.Condition.Contains("sửa", StringComparison.OrdinalIgnoreCase)) outcome = "Damaged";
+            else outcome = "Normal";
+        }
+        if (string.IsNullOrWhiteSpace(outcome)) outcome = "Normal";
+        if (outcome is not ("Normal" or "Damaged" or "Lost"))
+        { await tx.RollbackAsync(ct); return Err(this, "VALIDATION_ERROR", "Kết quả trả sách phải là Normal, Damaged hoặc Lost."); }
+        if (req.CompensationAmount.HasValue && req.CompensationAmount.Value < 0)
+        { await tx.RollbackAsync(ct); return Err(this, "VALIDATION_ERROR", "Số tiền bồi thường không được âm."); }
 
         BookCopy? copy = loan.BookCopyId != null
             ? await db.BookCopies.FindAsync(new object[] { loan.BookCopyId.Value }, ct) : null;
-        bool damagedReturn = !string.IsNullOrWhiteSpace(req.Condition)
-            && (req.Condition.Contains("hư", StringComparison.OrdinalIgnoreCase) || req.Condition.Contains("sửa", StringComparison.OrdinalIgnoreCase) || req.Condition.Contains("mất", StringComparison.OrdinalIgnoreCase));
-        if (copy != null)
-        {
-            if (damagedReturn) copy.Status = CopyStatuses.Repair;
-            else { copy.Status = CopyStatuses.Available; await loans.AssignCopyToNextWaitingAsync(copy.BookId, copy, CurrentId(), ct); }
-            if (!string.IsNullOrWhiteSpace(req.Condition)) copy.Condition = req.Condition.Trim();
-        }
+        var book = loan.BookId != null ? await db.Books.FindAsync(new object[] { loan.BookId.Value }, ct)
+            : copy != null ? await db.Books.FindAsync(new object[] { copy.BookId }, ct) : null;
+        decimal compensation = req.CompensationAmount ?? (outcome == "Normal" ? 0 : (book?.ReplacementPrice ?? 0));
+        if (outcome != "Normal" && compensation <= 0)
+        { await tx.RollbackAsync(ct); return Err(this, "VALIDATION_ERROR", "Hãy nhập số tiền bồi thường (VNĐ) cho sách mất/hư, hoặc đặt Giá thay thế trên đầu sách trước."); }
 
         Fine? fine = null;
-        if (overdueDays > 0)
+        if (outcome == "Lost")
         {
-            fine = new Fine
+            loan.Status = LoanStatuses.Lost;
+            loan.ReturnDate = now;
+            loan.Reason = string.IsNullOrWhiteSpace(req.Note) ? "Báo mất sách khi xử lý trả/mất" : req.Note.Trim();
+            if (copy != null) { copy.Status = CopyStatuses.Lost; if (!string.IsNullOrWhiteSpace(req.Condition)) copy.Condition = req.Condition.Trim(); else copy.Condition = "Mất sách"; }
+            // phạt quá hạn (nếu có) tách riêng khỏi bồi thường mất
+            if (overdueDays > 0)
             {
-                LoanId = loan.Id,
-                StudentId = loan.StudentId,
-                OverdueDays = overdueDays,
-                DailyRate = rule.DailyFine,
-                Amount = amount,
-                Reason = $"Trả quá hạn {overdueDays} ngày ({overdueDays} × {rule.DailyFine:N0}đ)",
-                Status = FineStatuses.Unpaid,
-                CreatedAt = now,
-                Note = req.Note,
-            };
+                db.Fines.Add(new Fine { LoanId = loan.Id, StudentId = loan.StudentId, ChargeType = FineChargeTypes.Overdue, OverdueDays = overdueDays, DailyRate = rule.DailyFine, Amount = amount, Reason = $"Trả quá hạn {overdueDays} ngày ({overdueDays} × {rule.DailyFine:N0}đ)", Status = FineStatuses.Unpaid, CreatedAt = now, Note = req.Note });
+            }
+            fine = new Fine { LoanId = loan.Id, StudentId = loan.StudentId, ChargeType = FineChargeTypes.LostBook, OverdueDays = 0, DailyRate = 0, Amount = compensation, Reason = $"Mất sách — bồi thường {compensation:N0}đ", Status = FineStatuses.Unpaid, CreatedAt = now, Note = req.Note };
             db.Fines.Add(fine);
+            LoanService.AddNotification(db, loan.StudentId, "BookLost", "Đã ghi nhận mất sách",
+                $"Phiếu {loan.LoanCode}: sách được ghi nhận đã mất. Tiền bồi thường: {compensation:N0}đ (chưa đóng).{(overdueDays > 0 ? $" Phạt quá hạn thêm {amount:N0}đ." : "")} Vui lòng liên hệ quầy thư viện.", "Loan", loan.Id);
+            LoanService.AddAudit(db, CurrentId(), "BookLost", "Loan", loan.Id, $"Báo mất {loan.LoanCode}, bản sao {copy?.CopyCode}: bồi thường {compensation:N0}đ, phạt quá hạn {amount:N0}đ.");
         }
-
-        LoanService.AddNotification(db, loan.StudentId,
-            overdueDays > 0 ? "LoanReturnedWithFine" : "LoanReturned",
-            overdueDays > 0 ? "Đã trả sách — phát sinh phạt quá hạn" : "Đã trả sách",
-            overdueDays > 0
-                ? $"Phiếu {loan.LoanCode} đã được trả quá hạn {overdueDays} ngày. Số phạt: {amount:N0}đ. Vui lòng đóng tại quầy thư viện."
-                : $"Phiếu {loan.LoanCode} đã được trả đúng hạn. Cảm ơn bạn!",
-            "Loan", loan.Id);
-        LoanService.AddAudit(db, CurrentId(), "LoanReturned", "Loan", loan.Id,
-            $"Trả {loan.LoanCode}: quá hạn {overdueDays} ngày, phạt {amount:N0}đ{(string.IsNullOrWhiteSpace(req.Note) ? "" : ", ghi chú: " + req.Note)}.");
+        else
+        {
+            loan.Status = LoanStatuses.Returned;
+            loan.ReturnDate = now;
+            bool damaged = outcome == "Damaged";
+            if (copy != null)
+            {
+                if (damaged) { copy.Status = CopyStatuses.Damaged; }
+                else { copy.Status = CopyStatuses.Available; await loans.AssignCopyToNextWaitingAsync(copy.BookId, copy, CurrentId(), ct); }
+                if (!string.IsNullOrWhiteSpace(req.Condition)) copy.Condition = req.Condition.Trim(); else if (damaged) copy.Condition = "Hư hỏng khi trả";
+            }
+            if (overdueDays > 0)
+            {
+                fine = new Fine { LoanId = loan.Id, StudentId = loan.StudentId, ChargeType = FineChargeTypes.Overdue, OverdueDays = overdueDays, DailyRate = rule.DailyFine, Amount = amount, Reason = $"Trả quá hạn {overdueDays} ngày ({overdueDays} × {rule.DailyFine:N0}đ)", Status = FineStatuses.Unpaid, CreatedAt = now, Note = req.Note };
+                db.Fines.Add(fine);
+            }
+            if (damaged && compensation > 0)
+            {
+                var comp = new Fine { LoanId = loan.Id, StudentId = loan.StudentId, ChargeType = FineChargeTypes.DamagedBook, OverdueDays = 0, DailyRate = 0, Amount = compensation, Reason = $"Hư hỏng sách — bồi thường/sửa chữa {compensation:N0}đ", Status = FineStatuses.Unpaid, CreatedAt = now, Note = req.Note };
+                db.Fines.Add(comp);
+                fine ??= comp;
+            }
+            LoanService.AddNotification(db, loan.StudentId,
+                damaged ? "BookDamaged" : (overdueDays > 0 ? "LoanReturnedWithFine" : "LoanReturned"),
+                damaged ? "Đã trả sách — sách hư hỏng" : (overdueDays > 0 ? "Đã trả sách — phát sinh phạt quá hạn" : "Đã trả sách"),
+                damaged
+                    ? $"Phiếu {loan.LoanCode} đã được trả trong tình trạng hư hỏng.{(compensation > 0 ? $" Tiền bồi thường/sửa chữa: {compensation:N0}đ (chưa đóng)." : "")}{(overdueDays > 0 ? $" Phạt quá hạn: {amount:N0}đ." : "")}"
+                    : overdueDays > 0 ? $"Phiếu {loan.LoanCode} đã được trả quá hạn {overdueDays} ngày. Số phạt: {amount:N0}đ. Vui lòng đóng tại quầy thư viện." : $"Phiếu {loan.LoanCode} đã được trả đúng hạn. Cảm ơn bạn!", "Loan", loan.Id);
+            LoanService.AddAudit(db, CurrentId(), damaged ? "BookDamaged" : "LoanReturned", "Loan", loan.Id,
+                damaged ? $"Trả hư hỏng {loan.LoanCode}: quá hạn {overdueDays} ngày ({amount:N0}đ), bồi thường {compensation:N0}đ." : $"Trả {loan.LoanCode}: quá hạn {overdueDays} ngày, phạt {amount:N0}đ{(string.IsNullOrWhiteSpace(req.Note) ? "" : ", ghi chú: " + req.Note)}.");
+        }
 
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
 
         var dto = loans.ToDto(loan, fine);
-        return Ok(new ReturnResultDto(dto, overdueDays, rule.DailyFine, amount, fine?.Id,
-            overdueDays > 0 ? $"Đã trả sách. Phạt quá hạn {overdueDays} ngày = {amount:N0}đ (chưa đóng)." : "Đã trả sách đúng hạn, không phát sinh phạt."));
+        string msg = outcome == "Lost" ? $"Đã báo mất sách. Tiền bồi thường {compensation:N0}đ (chưa đóng).{(overdueDays > 0 ? $" Phạt quá hạn {overdueDays} ngày = {amount:N0}đ." : "")}"
+            : outcome == "Damaged" ? $"Đã ghi nhận trả sách hư hỏng.{(compensation > 0 ? $" Bồi thường {compensation:N0}đ (chưa đóng)." : "")}{(overdueDays > 0 ? $" Phạt quá hạn {overdueDays} ngày = {amount:N0}đ." : "")}"
+            : overdueDays > 0 ? $"Đã trả sách. Phạt quá hạn {overdueDays} ngày = {amount:N0}đ (chưa đóng)." : "Đã trả sách đúng hạn, không phát sinh phạt.";
+        return Ok(new ReturnResultDto(dto, overdueDays, rule.DailyFine, amount + (outcome == "Normal" ? 0 : compensation), fine?.Id, msg));
+    }
+
+    // P4: đánh dấu mất/hư trực tiếp từ phiếu đang mượn (không qua luồng trả thường)
+    [HttpPost("{id:int}/mark-lost")]
+    [Authorize(Roles = "Librarian,Admin")]
+    public async Task<IActionResult> MarkLost(int id, MarkLostRequest req, CancellationToken ct)
+        => await MarkLostDamaged(id, "Lost", req.CompensationAmount, req.Reason, null, ct);
+
+    [HttpPost("{id:int}/mark-damaged")]
+    [Authorize(Roles = "Librarian,Admin")]
+    public async Task<IActionResult> MarkDamaged(int id, MarkDamagedRequest req, CancellationToken ct)
+        => await MarkLostDamaged(id, "Damaged", req.CompensationAmount, req.Reason, req.Condition, ct);
+
+    private async Task<IActionResult> MarkLostDamaged(int id, string outcome, decimal? compensationAmount, string? reason, string? condition, CancellationToken ct)
+    {
+        await loans.ExpireOverduePickupsAsync(ct);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var loan = await loans.LoadLoanAsync(id, ct);
+        if (loan == null) { await tx.RollbackAsync(ct); return Err(this, "NOT_FOUND", "Không tìm thấy phiếu mượn.", 404); }
+        if (LoanService.Normalize(loan.Status) != LoanStatuses.Borrowed)
+        { await tx.RollbackAsync(ct); return Err(this, "INVALID_STATE", "Chỉ đánh dấu mất/hư cho phiếu đang mượn (Borrowed)."); }
+        var copy = loan.BookCopyId != null ? await db.BookCopies.FindAsync(new object[] { loan.BookCopyId.Value }, ct) : null;
+        var book = loan.BookId != null ? await db.Books.FindAsync(new object[] { loan.BookId.Value }, ct) : copy != null ? await db.Books.FindAsync(new object[] { copy.BookId }, ct) : null;
+        decimal compensation = compensationAmount ?? (book?.ReplacementPrice ?? 0);
+        if (compensation <= 0) { await tx.RollbackAsync(ct); return Err(this, "VALIDATION_ERROR", "Hãy nhập số tiền bồi thường (VNĐ) hoặc đặt Giá thay thế trên đầu sách trước."); }
+        if (compensationAmount.HasValue && compensationAmount.Value < 0) { await tx.RollbackAsync(ct); return Err(this, "VALIDATION_ERROR", "Số tiền bồi thường không được âm."); }
+        var now = DateTime.UtcNow;
+        if (outcome == "Lost")
+        {
+            loan.Status = LoanStatuses.Lost; loan.ReturnDate = now;
+            loan.Reason = string.IsNullOrWhiteSpace(reason) ? "Báo mất sách" : reason.Trim();
+            if (copy != null) { copy.Status = CopyStatuses.Lost; copy.Condition = string.IsNullOrWhiteSpace(condition) ? "Mất sách" : condition.Trim(); }
+            db.Fines.Add(new Fine { LoanId = loan.Id, StudentId = loan.StudentId, ChargeType = FineChargeTypes.LostBook, OverdueDays = 0, DailyRate = 0, Amount = compensation, Reason = $"Mất sách — bồi thường {compensation:N0}đ", Status = FineStatuses.Unpaid, CreatedAt = now, Note = reason });
+            LoanService.AddNotification(db, loan.StudentId, "BookLost", "Đã ghi nhận mất sách", $"Phiếu {loan.LoanCode} được ghi nhận mất sách. Tiền bồi thường: {compensation:N0}đ (chưa đóng).", "Loan", loan.Id);
+            LoanService.AddAudit(db, CurrentId(), "BookLost", "Loan", loan.Id, $"Báo mất {loan.LoanCode} từ chi tiết phiếu: bồi thường {compensation:N0}đ.");
+        }
+        else
+        {
+            loan.Status = LoanStatuses.Returned; loan.ReturnDate = now;
+            if (copy != null) { copy.Status = CopyStatuses.Damaged; copy.Condition = string.IsNullOrWhiteSpace(condition) ? "Hư hỏng" : condition.Trim(); }
+            db.Fines.Add(new Fine { LoanId = loan.Id, StudentId = loan.StudentId, ChargeType = FineChargeTypes.DamagedBook, OverdueDays = 0, DailyRate = 0, Amount = compensation, Reason = $"Hư hỏng sách — bồi thường/sửa chữa {compensation:N0}đ", Status = FineStatuses.Unpaid, CreatedAt = now, Note = reason });
+            LoanService.AddNotification(db, loan.StudentId, "BookDamaged", "Đã ghi nhận sách hư hỏng", $"Phiếu {loan.LoanCode} được ghi nhận trả sách hư hỏng. Tiền bồi thường/sửa chữa: {compensation:N0}đ (chưa đóng).", "Loan", loan.Id);
+            LoanService.AddAudit(db, CurrentId(), "BookDamaged", "Loan", loan.Id, $"Báo hư hỏng {loan.LoanCode}: bồi thường {compensation:N0}đ.");
+        }
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        var fines = await loans.FinesByLoanAsync(new[] { loan.Id }, ct);
+        return Ok(loans.ToDto(loan, fines.TryGetValue(loan.Id, out var f) ? f : null));
     }
 }

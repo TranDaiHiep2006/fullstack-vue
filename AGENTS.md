@@ -56,3 +56,9 @@ Build backend + frontend; chạy cả hai; gọi HTTP thật kiểm tra chuyển
 ## 9. Tài khoản demo & cách chạy
 
 Xem `CONTEXT.md` (mục Demo accounts / Run commands) — nguồn duy nhất, không chép lệch ở nơi khác.
+
+## 10. Ngôn ngữ giao tiếp với chủ repo (bổ sung ở P4)
+
+- Mọi tin nhắn chat, tiến độ, tóm tắt background-task và câu trả lời cuối gửi chủ repo đều bằng **tiếng Anh**. Không chuyển sang tiếng Trung/Việt trong chat, kể cả khi tool output, comment code hay UI dùng ngôn ngữ khác.
+- UI sản phẩm vẫn tiếng Việt; error message hướng người dùng trong app vẫn tiếng Việt. Quy tắc tiếng Anh chỉ áp cho giao tiếp agent → chủ repo.
+- Không kết thúc bằng thông báo ngắn kiểu “task finished, no further action needed”. Câu trả lời cuối mỗi phase phải là bản tóm tắt hoàn thành chi tiết bằng tiếng Anh (trạng thái phase, tính năng, lỗi phase trước đã sửa, kiểm chứng đã chạy thật, screenshots kèm kích thước thật, counts dữ liệu demo, giới hạn đã biết, commit hash + kết quả push, phase tiếp theo khuyến nghị), sau đó dán toàn bộ `REPORT.md`.

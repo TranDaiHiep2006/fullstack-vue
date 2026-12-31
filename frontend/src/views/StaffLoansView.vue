@@ -66,6 +66,10 @@
                 <v-btn size="small" color="error" variant="text" prepend-icon="mdi-close" @click="askReject(l)">Từ chối</v-btn>
               </template>
               <v-btn v-else-if="l.DisplayStatus === 'ApprovedWaitingPickup'" size="small" color="primary" variant="tonal" prepend-icon="mdi-book-open-variant" @click="pickup(l)">Xác nhận lấy sách</v-btn>
+              <template v-else-if="l.DisplayStatus === 'Borrowed' || l.DisplayStatus === 'Overdue'">
+                <v-btn size="small" color="error" variant="tonal" prepend-icon="mdi-book-remove-outline" @click="askMark(l, 'Lost')">Báo mất</v-btn>
+                <v-btn size="small" color="warning" variant="tonal" prepend-icon="mdi-book-alert-outline" @click="askMark(l, 'Damaged')">Báo hư</v-btn>
+              </template>
             </td>
           </tr>
           <tr v-if="!items.length"><td colspan="8" class="text-center py-8 meta">Không có phiếu nào khớp bộ lọc.</td></tr>
@@ -89,6 +93,19 @@
           <v-btn variant="text" @click="rejectDialog = false">Hủy</v-btn>
           <v-btn color="error" :disabled="!rejectReason.trim()" :loading="busy" @click="confirmReject">Xác nhận từ chối</v-btn>
         </v-card-actions>
+      </v-card>
+    </v-dialog>
+    <v-dialog v-model="markDialog" max-width="520">
+      <v-card>
+        <v-card-title>{{ markOutcome === 'Lost' ? 'Báo mất sách' : 'Báo hư hỏng sách' }} — {{ toMark?.LoanCode }}</v-card-title>
+        <v-card-text>
+          <div class="meta mb-3">{{ toMark?.StudentName }} • {{ toMark?.BookTitle }} • Bản sao <span class="mono">{{ toMark?.CopyCode }}</span></div>
+          <v-text-field v-model.number="markAmount" label="Tiền bồi thường (VNĐ) *" type="number" />
+          <v-textarea v-if="markOutcome === 'Damaged'" v-model="markCondition" label="Tình trạng hư hỏng" rows="2" />
+          <v-textarea v-model="markReason" label="Lý do / ghi chú" rows="2" />
+          <div class="meta">Khoản bồi thường tạo riêng, trạng thái Chưa đóng; phạt quá hạn nếu có vẫn riêng. Bản sao mất/hư không được gán cho đặt trước.</div>
+        </v-card-text>
+        <v-card-actions><v-spacer /><v-btn variant="text" @click="markDialog = false">Hủy</v-btn><v-btn color="error" :disabled="!markAmount || markAmount <= 0" :loading="busy" @click="confirmMark">Xác nhận</v-btn></v-card-actions>
       </v-card>
     </v-dialog>
   </div>
@@ -120,6 +137,7 @@ const msg = ref('')
 const rejectDialog = ref(false)
 const toReject = ref(null)
 const rejectReason = ref('')
+const markDialog = ref(false); const toMark = ref(null); const markOutcome = ref('Lost'); const markAmount = ref(null); const markReason = ref(''); const markCondition = ref('')
 const statuses = [
   { title: 'Chờ duyệt', value: 'PendingApproval' },
   { title: 'Chờ lấy sách', value: 'ApprovedWaitingPickup' },
@@ -128,6 +146,7 @@ const statuses = [
   { title: 'Đã trả', value: 'Returned' },
   { title: 'Đã từ chối', value: 'Rejected' },
   { title: 'Đã hủy', value: 'Cancelled' },
+  { title: 'Đã báo mất', value: 'Lost' },
 ]
 
 let timer
@@ -195,5 +214,16 @@ async function confirmReject() {
   } finally { busy.value = false }
 }
 
+function askMark(l, outcome) { toMark.value = l; markOutcome.value = outcome; markAmount.value = null; markReason.value = ''; markCondition.value = ''; markDialog.value = true }
+async function confirmMark() {
+  busy.value = true; error.value = ''
+  try {
+    const url = markOutcome.value === 'Lost' ? `/loans/${toMark.value.Id}/mark-lost` : `/loans/${toMark.value.Id}/mark-damaged`
+    const body = markOutcome.value === 'Lost' ? { CompensationAmount: markAmount.value, Reason: markReason.value || null } : { CompensationAmount: markAmount.value, Reason: markReason.value || null, Condition: markCondition.value || null }
+    await api.post(url, body)
+    msg.value = markOutcome.value === 'Lost' ? `Đã báo mất phiếu ${toMark.value.LoanCode}.` : `Đã ghi nhận hư hỏng phiếu ${toMark.value.LoanCode}.`
+    markDialog.value = false; load()
+  } catch (e) { error.value = errMsg(e) } finally { busy.value = false }
+}
 onMounted(load)
 </script>

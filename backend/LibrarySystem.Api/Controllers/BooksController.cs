@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using LibrarySystem.Api.Data;
 using LibrarySystem.Api.DTOs;
 using LibrarySystem.Api.Models;
@@ -40,7 +41,7 @@ public class BooksController(AppDbContext db) : ControllerBase
         b.PublicationYear, b.Language, b.PageCount, b.CoverColor, b.ShelfLocation,
         b.Copies.Count, b.Copies.Count(c => c.Status == CopyStatuses.Available),
         b.Copies.Any(c => c.Status == CopyStatuses.Available),
-        waitingRes + readyRes, waitingRes, readyRes);
+        waitingRes + readyRes, waitingRes, readyRes, b.ReplacementPrice);
 
     [AllowAnonymous]
     [HttpGet]
@@ -100,7 +101,7 @@ public class BooksController(AppDbContext db) : ControllerBase
             book.CoverColor, book.ShelfLocation, book.Copies.Count,
             book.Copies.Count(c => c.Status == CopyStatuses.Available),
             book.Copies.Select(c => new BookCopyDto(c.Id, c.BookId, c.CopyCode, c.ShelfLocation, c.Condition, c.Status)).ToList(),
-            waitingRes + readyRes, waitingRes, readyRes));
+            waitingRes + readyRes, waitingRes, readyRes, book.ReplacementPrice));
     }
 
     private static string? Validate(BookCreateDto d)
@@ -132,6 +133,7 @@ public class BooksController(AppDbContext db) : ControllerBase
             Description = d.Description,
             CoverColor = d.CoverColor,
             ShelfLocation = d.ShelfLocation,
+            ReplacementPrice = d.ReplacementPrice,
             IsActive = true,
         };
         db.Books.Add(book);
@@ -160,6 +162,7 @@ public class BooksController(AppDbContext db) : ControllerBase
         book.Description = d.Description;
         book.CoverColor = d.CoverColor;
         book.ShelfLocation = d.ShelfLocation;
+        book.ReplacementPrice = d.ReplacementPrice ?? book.ReplacementPrice;
         book.IsActive = d.IsActive;
         book.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync();
@@ -245,6 +248,22 @@ public class BookCopiesController(AppDbContext db) : ControllerBase
         await db.SaveChangesAsync();
         return Ok(new BookCopyDto(copy.Id, copy.BookId, copy.CopyCode, copy.ShelfLocation, copy.Condition, copy.Status));
     }
+
+    // P4: sách mất/hư tìm thấy lại -> về kệ (Available) + ghi audit; KHÔNG xóa lịch sử bồi thường đã tạo.
+    [HttpPost("{id:int}/found")]
+    public async Task<IActionResult> Found(int id, FoundCopyRequest req, CancellationToken ct)
+    {
+        var copy = await db.BookCopies.FindAsync(new object[] { id }, ct);
+        if (copy == null) return StatusCode(404, new ErrorResponse("NOT_FOUND", "Không tìm thấy bản sao."));
+        if (copy.Status != CopyStatuses.Lost && copy.Status != CopyStatuses.Damaged)
+            return StatusCode(400, new ErrorResponse("INVALID_STATE", "Chỉ đánh dấu tìm thấy cho bản sao đang ở trạng thái Mất (Lost) hoặc Hư hỏng (Damaged)."));
+        var actor = int.Parse(User.FindFirstValue(System.Security.Claims.ClaimTypes.NameIdentifier)!);
+        copy.Status = CopyStatuses.Available;
+        if (!string.IsNullOrWhiteSpace(req.Note)) copy.Condition = req.Note.Trim();
+        Services.LoanService.AddAudit(db, actor, "CopyFound", "BookCopy", copy.Id, $"Bản sao {copy.CopyCode} được đánh dấu tìm thấy và đưa về kệ.{(string.IsNullOrWhiteSpace(req.Note) ? "" : " Ghi chú: " + req.Note.Trim())} Tiền bồi thường đã ghi trước đó không bị xóa (chỉ Admin mới miễn được).");
+        await db.SaveChangesAsync(ct);
+        return Ok(new BookCopyDto(copy.Id, copy.BookId, copy.CopyCode, copy.ShelfLocation, copy.Condition, copy.Status));
+    }
 }
 
 [ApiController]
@@ -287,6 +306,10 @@ public class DashboardController(AppDbContext db, Services.LoanService loans) : 
             await db.Users.CountAsync(u => u.IsActive, ct),
             await db.Categories.CountAsync(c => c.IsActive, ct),
             await db.Reservations.CountAsync(r => r.Status == ReservationStatuses.Waiting, ct),
-            await db.Reservations.CountAsync(r => r.Status == ReservationStatuses.ReadyForPickup, ct)));
+            await db.Reservations.CountAsync(r => r.Status == ReservationStatuses.ReadyForPickup, ct),
+            await db.Books.CountAsync(ct),
+            await db.Users.CountAsync(u => u.IsActive && u.Role == Roles.Student, ct),
+            await db.Users.CountAsync(u => !u.IsActive, ct),
+            await db.Users.CountAsync(ct)));
     }
 }

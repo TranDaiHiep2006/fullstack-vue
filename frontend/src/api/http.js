@@ -98,6 +98,17 @@ export const reservationStatusLabel = {
   Expired: 'Đã hết hạn lấy',
 }
 
+export const chargeTypeLabel = (t) => ({ Overdue: 'Phạt quá hạn', LostBook: 'Mất sách', DamagedBook: 'Hư hỏng sách' }[t] || 'Phạt quá hạn')
+export const chargeTypeColor = (t) => ({ Overdue: 'error', LostBook: 'deep-purple', DamagedBook: 'orange' }[t] || 'error')
+
+export function downloadBlob(data, filename) {
+  const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data]))
+  const a = document.createElement('a')
+  a.href = url; a.download = filename
+  document.body.appendChild(a); a.click(); a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
 export const reservationStatusColor = {
   Waiting: 'warning',
   ReadyForPickup: 'info',

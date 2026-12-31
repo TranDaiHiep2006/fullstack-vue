@@ -67,3 +67,22 @@ POST /api/reservations
 POST /api/reservations/2/pickup   (librarian)
 → 200 LoanDto {"Status":"Borrowed","DueDate":"..."}
 ```
+
+
+## P4 — Import / Reports / Lost-Damaged / LoanRule / Audit / Demo (Librarian/Admin unless noted)
+### Excel import (`/import`, Librarian/Admin)
+- `GET /import/template` → `mau-import-sach.xlsx` (ClosedXML 0.104.2 MIT; cột: Tiêu đề, Tác giả, ISBN, Danh mục, Nhà xuất bản, Năm xuất bản, Ngôn ngữ, Số trang, Mô tả, Vị trí kệ, Mã bản sao, Số lượng bản sao, Tình trạng bản sao, Giá thay thế (VNĐ)) + sheet ghi chú.
+- `POST /import/preview` multipart `{file (.xlsx/.csv, ≤5MB), mode=CreateOnly|UpdateByIsbn|AddCopies, createCategory}` → `{Mode,FileName,TotalRows,ValidRows,InvalidRows,CreateTitles,UpdateTitles,AddCopiesTitles,CreateCategories,Rows[{RowNumber,Title,Author,Isbn,Category,...,Status,Action,Errors[{Field,Message}],Warnings}]}`. Không ghi DB.
+- `POST /import/commit` cùng form → `{CreatedTitles,UpdatedTitles,CreatedCopies,CreatedCategories,SkippedRows,Errors[]}`. Transaction: nhập dòng hợp lệ, bỏ qua dòng lỗi (không tạo bản sao dở); file không lưu trên server; audit `BookImport`. Validate: bắt buộc Tiêu đề/Tác giả/ISBN/Danh mục, ISBN 10/13 ký tự, năm 1900–2100, số trang >0, danh mục tồn tại (trừ khi createCategory), ISBN/copy code trùng trong file và DB.
+### Reports (`/reports`, Librarian/Admin; Student 403)
+- `GET /reports/loans-by-month?from&to`, `GET /reports/overdue[?format=csv|xlsx]` (không format → JSON), `GET /reports/fines?from&to`, `GET /reports/fines/export?format=`, `GET /reports/inventory?categoryId`, `GET /reports/inventory/export`, `GET /reports/loans/export`, `GET /reports/top-books?from&to&take`, `GET /reports/top-readers?from&to&take`, `GET /reports/reservations?from&to`. Export ghi audit `ReportExport`; filename an toàn, đúng content-type.
+### Lost/damaged
+- `POST /loans/return` bổ sung `{Outcome: Normal|Damaged|Lost, CompensationAmount?}`: Lost → Loan `Lost`, copy `Lost`, Fine `ChargeType=LostBook` (số tiền nhập hoặc `Book.ReplacementPrice`); Damaged → Loan `Returned`, copy `Damaged`, Fine `DamagedBook` riêng với phạt quá hạn `Overdue`. Chỉ xử lý phiếu Borrowed (khác → `INVALID_STATE`). Bản sao mất/hư không gán cho reservation.
+- `POST /book-copies/{id}/found` body `{Condition?, ShelfLocation?}` → copy về `Available`, audit `CopyFound`; không xóa fine bồi thường (Admin waive nếu cần).
+- Fine DTO bổ sung `ChargeType`; Book DTO bổ sung `ReplacementPrice`.
+### LoanRule settings (Admin ghi; Librarian/Student đọc qua dashboard/eligibility)
+- `GET /admin/loan-rule` (Admin: 200; Librarian PUT → 403), `PUT /admin/loan-rule` validate MaxBooks 1–50, LoanDays 1–365, RenewalDays 0–365, MaxRenewals 0–10, PickupWindowHours 1–720, DailyFine 0–1.000.000 → `VALIDATION_ERROR`; audit `LoanRuleUpdated` (cũ→mới). Chỉ áp dụng tương lai.
+### Audit viewer (`/audit-logs`, Librarian/Admin)
+- `GET /audit-logs?actorId&action&entityType&keyword&from&to&page&pageSize`, `GET /audit-logs/export?format=csv|xlsx` (tối đa 5000 dòng mới nhất). Không lộ password/token.
+### Demo cleanup/reset (Admin, Development only)
+- `GET /admin/demo/snapshot` → counts thống nhất. `POST /admin/demo/cleanup-smoke {Confirmation:"CLEAN_SMOKE_DATA"}` chỉ xóa bản ghi smoke theo prefix/pattern, trả Before/After + danh sách đã xóa; sai mã → `CONFIRMATION_REQUIRED` 400; ngoài Development → 403 `FORBIDDEN`. `POST /admin/demo/reset {Confirmation:"RESET_DEMO_DATA"}` xóa dữ liệu nghiệp vụ rồi seed lại (cùng guard).

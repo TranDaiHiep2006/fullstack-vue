@@ -99,6 +99,10 @@ namespace LibrarySystem.Api.Migrations
                     b.Property<string>("Publisher")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<decimal?>("ReplacementPrice")
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
+
                     b.Property<string>("ShelfLocation")
                         .HasColumnType("nvarchar(max)");
 
@@ -208,6 +212,10 @@ namespace LibrarySystem.Api.Migrations
                     b.Property<decimal>("Amount")
                         .HasPrecision(18)
                         .HasColumnType("decimal(18,0)");
+
+                    b.Property<string>("ChargeType")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<int?>("CollectedById")
                         .HasColumnType("int");

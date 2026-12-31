@@ -26,3 +26,12 @@ Migration `20261230171815_P3ReservationsAndReaderManagement` (đã apply vào `L
 - Seed P3 idempotent: sinh viên bị khóa demo `1871020999` (Bùi Văn Khóa, LockReason rõ ràng). Lượt đặt trước mẫu chỉ tạo trên DB khi còn dữ liệu phù hợp lúc seed lần đầu; smoke test P3 tạo thêm đầu sách “P3 Smoke Book …” (đã đánh dấu rõ, tài khoản test bị khóa sau kiểm thử) — counts chi tiết trong REPORT.md §6.
 
 Quy tắc quota: số lượng tính quota của LoanService = phiếu đang hoạt động (ApprovedWaitingPickup/Borrowed/Overdue) + reservation ReadyForPickup, so với `LoanRule.MaxBooks`.
+
+
+## P4 — ImportReportsLostBook
+Migration `20261230225912_P4ImportReportsLostBook` (đã apply):
+- **Book**: thêm `ReplacementPrice` decimal nullable (VNĐ) — giá thay thế khi mất sách; null thì thủ thư nhập tiền bồi thường trực tiếp khi xử lý.
+- **Fine**: thêm `ChargeType` ∈ `Overdue` (mặc định, tương thích cũ) / `LostBook` / `DamagedBook`; `DailyRate=0` cho bồi thường để tách bạch với phạt quá hạn.
+- **Loan.Status**: thêm nhánh `Lost` (phiếu đóng khi báo mất). Copy status đã có sẵn `Lost`/`Damaged` được dùng nhất quán.
+- Không thêm bảng mới: import dùng lại Book/BookCopy/Category + AuditLog(`BookImport`); export báo cáo ghi `ReportExport`; không lưu file upload.
+- Counts thống nhất sau P4 (DB dev): TotalTitles=ActiveTitles=61, TotalCopies=212, AvailableCopies=148, TotalAccounts=34, ActiveReaders=31, LockedAccounts=1, Categories=8, ActiveLoans=3 (PendingApprovals=2), OverdueLoans=1, UnpaidFines=1 (10.000đ). Định nghĩa: TotalTitlesAll cũng 61 (chưa soft-delete); TotalUsers cũ trên dashboard nay đồng bộ về TotalAccounts.

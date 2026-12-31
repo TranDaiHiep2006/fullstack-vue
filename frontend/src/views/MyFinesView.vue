@@ -36,7 +36,7 @@
             </td>
             <td>{{ fmtDate(f.CreatedAt) }}</td>
             <td>
-              <div>{{ f.OverdueDays }} ngày × {{ fmtMoney(f.DailyRate) }}</div>
+              <div><v-chip size="small" variant="tonal" :color="f.ChargeType === 'LostBook' ? 'deep-purple' : f.ChargeType === 'DamagedBook' ? 'orange' : 'error'" class="mb-1">{{ chargeTypeLabel(f.ChargeType) }}</v-chip></div><div v-if="f.ChargeType === 'Overdue'">{{ f.OverdueDays }} ngày × {{ fmtMoney(f.DailyRate) }}</div><div v-else class="meta">{{ f.Reason || 'Khoản bồi thường' }}</div>
               <div class="meta">Hạn trả {{ fmtDate(f.DueDate) }} → trả {{ fmtDate(f.ReturnDate) }}</div>
             </td>
             <td class="font-weight-bold">{{ fmtMoney(f.Amount) }}</td>
@@ -81,7 +81,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { api, errMsg, fmtDate, fmtMoney } from '../api/http'
+import { api, errMsg, fmtDate, fmtMoney, chargeTypeLabel } from '../api/http'
 import StatusChip from '../components/StatusChip.vue'
 
 const items = ref([])

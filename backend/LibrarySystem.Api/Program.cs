@@ -18,6 +18,13 @@ if (string.IsNullOrWhiteSpace(conn))
 builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlServer(conn));
 builder.Services.AddScoped<LoanService>();
 builder.Services.AddScoped<ReservationService>();
+builder.Services.AddScoped<ImportService>();
+builder.Services.AddScoped<ReportService>();
+builder.Services.AddScoped<DemoService>();
+builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(o =>
+{
+    o.MultipartBodyLengthLimit = 6 * 1024 * 1024;
+});
 builder.Services.AddControllers().AddJsonOptions(o => o.JsonSerializerOptions.PropertyNamingPolicy = null);
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(o =>

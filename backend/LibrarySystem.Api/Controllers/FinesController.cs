@@ -32,7 +32,7 @@ public class FinesController(AppDbContext db) : ControllerBase
             book?.Title ?? "(Không rõ đầu sách)", copy?.CopyCode,
             f.OverdueDays, f.DailyRate, f.Amount, f.Reason, f.Status, f.CreatedAt,
             loan?.DueDate, loan?.ReturnDate,
-            f.PaidDate, f.PaymentMethod, f.CollectedById, f.WaivedById, f.Note);
+            f.PaidDate, f.PaymentMethod, f.CollectedById, f.WaivedById, f.Note, (string.IsNullOrWhiteSpace(f.ChargeType) ? FineChargeTypes.Overdue : f.ChargeType));
     }
 
     private IQueryable<Fine> Query() => db.Fines
@@ -55,7 +55,7 @@ public class FinesController(AppDbContext db) : ControllerBase
     [HttpGet]
     [Authorize(Roles = "Librarian,Admin")]
     public async Task<IActionResult> All(
-        [FromQuery] string? status, [FromQuery] string? keyword,
+        [FromQuery] string? status, [FromQuery] string? chargeType, [FromQuery] string? keyword,
         [FromQuery] DateTime? from, [FromQuery] DateTime? to,
         [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default)
     {
@@ -63,6 +63,7 @@ public class FinesController(AppDbContext db) : ControllerBase
         pageSize = Math.Clamp(pageSize, 1, 100);
         var q = Query().AsQueryable();
         if (!string.IsNullOrWhiteSpace(status)) q = q.Where(f => f.Status == status.Trim());
+        if (!string.IsNullOrWhiteSpace(chargeType)) q = q.Where(f => f.ChargeType == chargeType.Trim());
         if (!string.IsNullOrWhiteSpace(keyword))
         {
             var k = keyword.Trim().ToLower();

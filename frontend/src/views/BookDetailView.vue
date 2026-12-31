@@ -26,17 +26,18 @@
 
             <!-- P2: Đăng ký mượn + kiểm tra đủ điều kiện -->
             <template v-if="!auth.isStaff">
-              <v-alert v-if="eligibility" :type="eligibility.Eligible ? 'success' : 'warning'" variant="tonal" class="mt-4">
-                <div class="font-weight-semibold mb-1">
-                  {{ eligibility.Eligible ? 'Bạn đủ điều kiện đăng ký mượn đầu sách này.' : 'Bạn chưa đủ điều kiện mượn đầu sách này:' }}
+              <v-card v-if="eligibility" variant="outlined" class="mt-4 pa-4 elig-card">
+                <div class="d-flex align-center ga-2 mb-2">
+                  <v-icon :color="eligibility.Eligible ? 'success' : 'error'">{{ eligibility.Eligible ? 'mdi-check-circle-outline' : 'mdi-alert-circle-outline' }}</v-icon>
+                  <span class="font-weight-semibold">{{ eligibility.Eligible ? 'Đủ điều kiện đăng ký mượn' : 'Chưa đủ điều kiện — cần xử lý các mục dưới' }}</span>
                 </div>
-                <ul class="ml-4" style="line-height: 1.6">
+                <ul class="elig-list">
                   <li v-for="c in eligibility.Checks" :key="c.Code">
                     <v-icon size="16" :color="c.Passed ? 'success' : 'error'">{{ c.Passed ? 'mdi-check-circle' : 'mdi-close-circle' }}</v-icon>
-                    {{ c.Label }}<span v-if="!c.Passed && c.Detail"> — {{ c.Detail }}</span>
+                    <span>{{ c.Label }}</span><span v-if="!c.Passed && c.Detail" class="elig-fail"> — {{ c.Detail }}</span>
                   </li>
                 </ul>
-              </v-alert>
+              </v-card>
               <v-alert v-if="success" type="success" variant="tonal" class="mt-4">
                 {{ success }}
                 <v-btn variant="text" size="small" to="/my-loans" class="ml-2">Xem phiếu mượn của tôi</v-btn>
@@ -107,7 +108,7 @@
           <v-card-title>Đăng ký mượn — {{ book.Title }}</v-card-title>
           <v-card-text>
             <v-alert type="info" variant="tonal" class="mb-4">
-              Sau khi đăng ký, thủ thư sẽ duyệt và gán một bản sao cụ thể. Bạn có <strong>48 giờ</strong> để đến quầy lấy sách sau khi được duyệt.
+              Sau khi đăng ký, thủ thư sẽ duyệt và gán một bản sao cụ thể. Bạn có <strong>{{ ruleHours ?? '…' }} giờ</strong> để đến quầy lấy sách sau khi được duyệt.
             </v-alert>
             <v-textarea v-model="note" label="Ghi chú cho thủ thư (tùy chọn)" rows="3" placeholder="Ví dụ: cần sách cho môn học tuần này…" />
             <v-alert v-if="registerError" type="error" variant="tonal" class="mt-2">{{ registerError }}</v-alert>
@@ -145,7 +146,7 @@ const resEligibility = ref(null)
 const resSuccess = ref('')
 const resError = ref('')
 const reserving = ref(false)
-const ruleHours = ref(48)
+const ruleHours = ref(null)
 
 const fields = computed(() => (book.value ? [
   { k: 'ISBN', v: book.value.Isbn },
@@ -214,3 +215,9 @@ async function confirmRegister() {
   }
 }
 </script>
+<style scoped>
+.elig-card { border-color: #d7e3dc; background: #fbfcfb; }
+.elig-list { list-style: none; margin: 0; padding: 0; line-height: 1.7; font-size: 14px; }
+.elig-list li { display: flex; gap: 6px; align-items: flex-start; }
+.elig-fail { color: #b91c1c; }
+</style>

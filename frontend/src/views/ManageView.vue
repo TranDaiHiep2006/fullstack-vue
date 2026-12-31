@@ -5,7 +5,10 @@
         <h1 class="page-title">Quản lý đầu sách</h1>
         <div class="meta">Thêm/sửa đầu sách, ngừng hiển thị, quản lý bản sao vật lý</div>
       </div>
-      <v-btn color="primary" prepend-icon="mdi-plus" @click="openCreate">Thêm đầu sách</v-btn>
+      <div class="d-flex ga-2 flex-wrap">
+        <v-btn variant="outlined" prepend-icon="mdi-file-excel-outline" to="/staff/import">Nhập Excel</v-btn>
+        <v-btn color="primary" prepend-icon="mdi-plus" @click="openCreate">Thêm đầu sách</v-btn>
+      </div>
     </div>
 
     <v-alert v-if="msg" type="success" variant="tonal" class="mb-4">{{ msg }}</v-alert>
@@ -78,6 +81,7 @@
               <v-col cols="6" md="3"><v-select v-model="form.Language" :items="langs" label="Ngôn ngữ" /></v-col>
               <v-col cols="6" md="3"><v-text-field v-model.number="form.PageCount" label="Số trang" type="number" /></v-col>
               <v-col cols="6" md="3"><v-text-field v-model="form.ShelfLocation" label="Vị trí kệ" /></v-col>
+              <v-col cols="6" md="3"><v-text-field v-model.number="form.ReplacementPrice" label="Giá thay thế khi mất (VNĐ)" type="number" /></v-col>
               <v-col cols="12"><v-textarea v-model="form.Description" label="Mô tả" rows="3" /></v-col>
             </v-row>
           </v-form>
@@ -109,7 +113,10 @@
                 <td>{{ c.ShelfLocation || '—' }}</td>
                 <td>{{ c.Condition }}</td>
                 <td><StatusChip :status="c.Status" /></td>
-                <td class="text-right"><v-btn size="small" variant="text" icon="mdi-pencil" @click="openEditCopy(c)" /></td>
+                <td class="text-right text-nowrap">
+                  <v-btn v-if="c.Status === 'Lost' || c.Status === 'Damaged'" size="small" variant="tonal" color="success" prepend-icon="mdi-book-check-outline" @click="foundCopy(c)">Tìm thấy</v-btn>
+                  <v-btn size="small" variant="text" icon="mdi-pencil" @click="openEditCopy(c)" />
+                </td>
               </tr>
             </tbody>
           </v-table>
@@ -210,7 +217,7 @@ function openCreate() {
   form.value = {
     Title: '', Author: '', Isbn: '', CategoryId: cats.value[0]?.Id, Publisher: '',
     PublicationYear: new Date().getFullYear(), Language: 'Tiếng Việt', PageCount: null,
-    Description: '', ShelfLocation: '', CoverColor: '#14532d',
+    Description: '', ShelfLocation: '', CoverColor: '#14532d', ReplacementPrice: null,
   }
   drawer.value = true
 }
@@ -247,6 +254,13 @@ function openEditCopy(c) {
   editingCopy.value = c
   copyForm.value = { ShelfLocation: c.ShelfLocation || '', Condition: c.Condition || '', Status: c.Status }
   editCopyDialog.value = true
+}
+async function foundCopy(c) {
+  try {
+    await api.post('/book-copies/' + c.Id + '/found', { Note: 'Tìm thấy và đưa về kệ (P4)' })
+    msg.value = 'Đã đánh dấu bản sao ' + c.CopyCode + ' tìm thấy và đưa về kệ. Lịch sử bồi thường được giữ nguyên.'
+    openCopies(copyBook.value); load()
+  } catch (e) { error.value = errMsg(e) }
 }
 async function saveCopy() {
   saving.value = true

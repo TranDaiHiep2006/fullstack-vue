@@ -87,7 +87,7 @@ public class UsersController(AppDbContext db, LoanService loans, ReservationServ
             var loan = f.Loan; var copy = loan?.BookCopy; var book = loan?.Book ?? copy?.Book;
             return new FineDto(f.Id, f.LoanId, loan?.LoanCode ?? "", f.StudentId, f.Student?.FullName ?? "", f.Student?.Username ?? "",
                 book?.Title ?? "", copy?.CopyCode, f.OverdueDays, f.DailyRate, f.Amount, f.Reason, f.Status, f.CreatedAt,
-                loan?.DueDate, loan?.ReturnDate, f.PaidDate, f.PaymentMethod, f.CollectedById, f.WaivedById, f.Note);
+                loan?.DueDate, loan?.ReturnDate, f.PaidDate, f.PaymentMethod, f.CollectedById, f.WaivedById, f.Note, (string.IsNullOrWhiteSpace(f.ChargeType) ? FineChargeTypes.Overdue : f.ChargeType));
         }).ToList();
         return Ok(new ReaderDetailDto(
             await ToDtoAsync(user, ct),

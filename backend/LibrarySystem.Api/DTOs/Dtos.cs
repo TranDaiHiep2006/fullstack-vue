@@ -24,7 +24,8 @@ public record BookListDto(
     string? CategoryName, string? Publisher, int? PublicationYear, string Language,
     int? PageCount, string? CoverColor, string? ShelfLocation,
     int TotalCopies, int AvailableCopies, bool IsAvailable,
-    int ReservationCount = 0, int WaitingReservations = 0, int ReadyReservations = 0);
+    int ReservationCount = 0, int WaitingReservations = 0, int ReadyReservations = 0,
+    decimal? ReplacementPrice = null);
 
 public record BookCopyDto(
     int Id, int BookId, string CopyCode, string? ShelfLocation, string Condition, string Status);
@@ -34,18 +35,19 @@ public record BookDetailDto(
     string? CategoryName, string? Publisher, int? PublicationYear, string Language,
     int? PageCount, string? Description, string? CoverColor, string? ShelfLocation,
     int TotalCopies, int AvailableCopies, List<BookCopyDto> Copies,
-    int ReservationCount = 0, int WaitingReservations = 0, int ReadyReservations = 0);
+    int ReservationCount = 0, int WaitingReservations = 0, int ReadyReservations = 0,
+    decimal? ReplacementPrice = null);
 
 public record BookCreateDto(
     [Required] string Title, [Required] string Author, [Required] string Isbn,
     [Required] int CategoryId, string? Publisher, int? PublicationYear, string? Language,
-    int? PageCount, string? Description, string? CoverColor, string? ShelfLocation);
+    int? PageCount, string? Description, string? CoverColor, string? ShelfLocation, decimal? ReplacementPrice = null);
 
 public record BookUpdateDto(
     [Required] string Title, [Required] string Author, [Required] string Isbn,
     [Required] int CategoryId, string? Publisher, int? PublicationYear, string? Language,
     int? PageCount, string? Description, string? CoverColor, string? ShelfLocation,
-    bool IsActive = true);
+    bool IsActive = true, decimal? ReplacementPrice = null);
 
 public record CopyCreateDto([Required] string CopyCode, string? ShelfLocation, string? Condition, string? Status);
 public record CopyUpdateDto(string? ShelfLocation, string? Condition, string? Status);
@@ -53,7 +55,9 @@ public record CopyUpdateDto(string? ShelfLocation, string? Condition, string? St
 // ---------- P2: Loans ----------
 public record RegisterLoanRequest([Required] int BookId, string? Note);
 public record RejectLoanRequest([Required] string Reason);
-public record ReturnLoanRequest(string? LoanCode, string? CopyCode, string? Condition, string? Note);
+public record ReturnLoanRequest(string? LoanCode, string? CopyCode, string? Condition, string? Note,
+    // P4: Normal | Damaged | Lost. CompensationAmount: số tiền bồi thường thủ thư nhập (VNĐ); nếu null khi Lost/Damaged sẽ dùng Book.ReplacementPrice (nếu có).
+    string? Outcome, decimal? CompensationAmount);
 public record FinePayRequest(string? PaymentMethod, string? Note);
 public record FineWaiveRequest([Required] string Reason);
 
@@ -89,7 +93,8 @@ public record FineDto(
     int OverdueDays, decimal DailyRate, decimal Amount,
     string? Reason, string Status, DateTime CreatedAt,
     DateTime? DueDate, DateTime? ReturnDate,
-    DateTime? PaidDate, string? PaymentMethod, int? CollectedById, int? WaivedById, string? Note);
+    DateTime? PaidDate, string? PaymentMethod, int? CollectedById, int? WaivedById, string? Note,
+    string ChargeType = "Overdue");
 
 // ---------- P2: Notifications ----------
 public record NotificationDto(
@@ -104,7 +109,9 @@ public record DashboardDto(
     int ActiveLoans, int PendingApprovals, int ApprovedWaitingPickup, int OverdueLoans,
     int UnpaidFines, decimal UnpaidFineAmount, int ReturnsToday,
     int TotalUsers, int TotalCategories,
-    int WaitingReservations = 0, int ReadyReservations = 0);
+    int WaitingReservations = 0, int ReadyReservations = 0,
+    // P4: định nghĩa đếm thống nhất (khớp demo-reset snapshot & docs/api.md).
+    int TotalTitlesAll = 0, int ActiveReaders = 0, int LockedAccounts = 0, int TotalAccounts = 0);
 
 // ---------- P3: LoanRule (đọc từ API cho preview trả sách) ----------
 public record LoanRuleDto(

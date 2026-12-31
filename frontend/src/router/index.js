@@ -18,6 +18,10 @@ const routes = [
   { path: '/staff/fines', component: () => import('../views/StaffFinesView.vue'), meta: { staff: true } },
   { path: '/staff/reservations', component: () => import('../views/StaffReservationsView.vue'), meta: { staff: true } },
   { path: '/staff/readers', component: () => import('../views/ReadersView.vue'), meta: { staff: true } },
+  { path: '/staff/import', component: () => import('../views/ImportBooksView.vue'), meta: { staff: true } },
+  { path: '/staff/reports', component: () => import('../views/ReportsView.vue'), meta: { staff: true } },
+  { path: '/staff/audit-logs', component: () => import('../views/AuditLogsView.vue'), meta: { staff: true } },
+  { path: '/staff/settings', component: () => import('../views/SettingsView.vue'), meta: { staff: true } },
 ]
 
 const router = createRouter({ history: createWebHistory(), routes })

@@ -1,4 +1,4 @@
-# CONTEXT.md — Trạng thái hiện tại sau P3
+# CONTEXT.md — Trạng thái hiện tại sau P4
 
 > Đọc sau `AGENTS.md`, trước `prompt.md`. File tạm thời — xóa ở cleanup cuối.
 
@@ -7,67 +7,63 @@
 Website quản lý thư viện trường đại học (topic 20) — Đại học Đại Nam. Vue 3 SPA ↔ ASP.NET Core 8 API ↔ EF Core 8 ↔ SQL Server (`.\TRANHIEP` / `LibraryDb`).
 
 ## Đã triển khai
-
 - **P1**: nền tảng, JWT 3 vai trò, seed, catalog tìm/lọc/phân trang, quản lý sách/bản sao, dashboard đếm thật.
 - **P2**: luồng mượn/trả/phạt đầy đủ — đăng ký → kiểm tra điều kiện → duyệt/từ chối → lấy sách → gia hạn/hủy → trả + tính phạt → đóng/miễn phạt → thông báo + nhật ký kiểm toán. Hết hạn lấy sách tự động (lazy expiration).
-- **P3** (hiện tại): sửa toàn bộ lỗi hiển thị P2 + đặt trước FIFO end-to-end + quản lý bạn đọc + automated tests xUnit (8 tests PASS). Chi tiết `REPORT.md`.
+- **P3**: sửa lỗi hiển thị P2 + đặt trước FIFO end-to-end + quản lý bạn đọc + automated tests xUnit.
+- **P4 (hiện tại)**: Excel import preview/commit, reports & export, lost/damaged handling, LoanRule settings (Admin), audit-log viewer, demo cleanup/reset guard, thống nhất counts, sửa triệt để lỗi screenshot/smoke-data/daily-fine của P3. Tests xUnit **15/15 PASS**. Chi tiết `REPORT.md`.
 
 ## Kiến trúc & thư mục
-
-- `backend/LibrarySystem.Api/`: `Program.cs` (DI, Swagger chỉ Development, middleware lỗi không lộ chi tiết), `Models/Entities.cs`, `Data/AppDbContext.cs` + `SeedData.cs`, `DTOs/Dtos.cs`, `Services/LoanService.cs` (mượn/phạt/quota/queue-priority/duyệt chống gán trùng) + `Services/ReservationService.cs` (FIFO, lazy expiry, gán bản sao cho người chờ đầu, pickup→loan), `Controllers/`: Auth, Books (+Categories/BookCopies/Dashboard), Loans, Fines, Notifications, Reservations, Users.
-- `backend/LibrarySystem.Api.Tests/`: xUnit + EF InMemory — `dotnet test backend/LibrarySystem.Api.Tests/LibrarySystem.Api.Tests.csproj` → 8/8 passed.
-- `frontend/src/`: `api/http.js` (axios, fmtMoney chống NaN, role/status label tiếng Việt), `components/` (BookCover, StatusChip, NotificationBell, VnDateInput dd/MM/yyyy↔ISO), `views/`: Login, Catalog, BookDetail, Profile, MyLoans, MyFines, Notifications, MyReservations, Dashboard (vận hành), Manage, StaffLoans, StaffReturns, StaffFines, StaffReservations, Readers. Router lazy-load từng view; drawer responsive (<960px temporary + menu button), bảng bọc overflow-x-auto min-width.
+- `backend/LibrarySystem.Api/`: `Program.cs`, `Models/Entities.cs`, `Data/AppDbContext.cs` + `SeedData.cs`, `DTOs/Dtos.cs` + `DTOs/P4Dtos.cs`, `Services/LoanService.cs` + `ReservationService.cs` + `ImportService.cs` (ClosedXML 0.104.2 MIT) + `ReportService.cs` + `DemoService.cs`, `Controllers/`: Auth, Books, Loans, Fines, Notifications, Reservations, Users, **P4Controllers.cs** (Import/Reports/AuditLogs/Admin loan-rule+demo).
+- `backend/LibrarySystem.Api.Tests/`: xUnit + EF InMemory — `dotnet test backend/LibrarySystem.Api.Tests/LibrarySystem.Api.Tests.csproj` → **15 passed, 0 failed**.
+- `frontend/src/`: views gồm Login, Catalog, BookDetail, Profile, MyLoans, MyFines, Notifications, MyReservations, Dashboard, Manage, StaffLoans, StaffReturns (outcome Lost/Damaged + bồi thường), StaffFines, StaffReservations, Readers, **ImportBooks, Reports, AuditLogs, Settings**. Router lazy-load; drawer responsive (<960px temporary + menu button).
 - JSON PascalCase thống nhất. Lỗi: `{code, message, details}`.
 
 ## Thực thể DB & quan hệ
-
 User 1–n Loan/Fine/Reservation/Notification · Category 1–n Book · Book 1–n BookCopy · BookCopy 1–n Loan/Reservation(khi Ready) · Loan 1–n Fine · Reservation → Loan khi Fulfilled. FK Restrict; unique: Username, ISBN, CopyCode, LoanCode, Category Slug.
-P2: `Loan.BookId/Note/Reason`, `Fine.WaivedById`. P3 migration `20261230171815_P3ReservationsAndReaderManagement`: Reservation thêm BookCopyId/PickupDeadline/FulfilledAt/LoanId/Reason/QueuePosition + trạng thái Waiting/ReadyForPickup/Fulfilled/Cancelled/Expired; User thêm LockReason.
+P4 migration `20261230225912_P4ImportReportsLostBook`: Book thêm `ReplacementPrice` (nullable); Fine thêm `ChargeType` (Overdue/LostBook/DamagedBook); Loan status thêm `Lost`.
 
 ## LoanRule (singleton trong DB)
-
-MaxBooks=5, LoanDays=14, RenewalDays=7, MaxRenewals=1, PickupWindowHours=48, DailyFine=5000đ, BlockOnOverdue=true, BlockOnUnpaidFine=true.
+MaxBooks=5, LoanDays=14, RenewalDays=7, MaxRenewals=1, PickupWindowHours=48, DailyFine=5000đ, BlockOnOverdue=true, BlockOnUnpaidFine=true. Admin sửa tại `/staff/settings` (validate + audit cũ→mới); chỉ áp dụng tương lai.
 
 ## State machine
+Loan: `PendingApproval → ApprovedWaitingPickup → Borrowed → Returned`; `Rejected`; `Cancelled`; **`Lost`** (báo mất). Overdue suy diễn từ Borrowed + DueDate quá khứ (ngày lịch VN). Bản sao: duyệt gán (→Reserved), lấy →Borrowed, trả thường →Available, hư →`Damaged`, mất →`Lost`, tìm thấy →Available (CopyFound, không xóa bồi thường). Reservation: `Waiting → ReadyForPickup → Fulfilled/Cancelled/Expired` (lazy); copy Lost/Damaged không bao giờ gán cho reservation.
 
-Loan: `PendingApproval → ApprovedWaitingPickup → Borrowed → Returned`; `Rejected`; `Cancelled`. Overdue suy diễn từ Borrowed + DueDate quá khứ (ngày lịch VN). Bản sao: duyệt gán (→Reserved), lấy →Borrowed, trả →Available (hư/mất →Repair), hủy/từ chối/hết hạn →Available hoặc chuyển người đặt trước tiếp theo.
-Reservation: `Waiting → ReadyForPickup` (gán bản sao, deadline = now + PickupWindowHours) `→ Fulfilled` (tạo Loan Borrowed) / `Cancelled` / `Expired` (lazy); hủy/hết hạn Ready → nhả cho người Waiting đầu tiên hoặc Available.
-
-## API (P3 chính)
-
-Sinh viên: loans register/eligibility/my/cancel/renew, fines/my, notifications/my, reservations eligibility/create/my/my-cancel.
-Nhân viên: loans list/approve/reject/pickup/return, fines list/pay/waive(Admin), dashboard/summary + dashboard/loan-rule, reservations list/cancel/pickup, users list/detail/create/update/lock/unlock/reset-password (Librarian chỉ Student; Admin mọi role). Chi tiết `docs/api.md`.
+## API (P4 chính)
+- Import: `GET /import/template`, `POST /import/preview`, `POST /import/commit` (Librarian/Admin; modes CreateOnly/UpdateByIsbn/AddCopies; valid rows import, invalid rows skipped+reported; no uploaded file stored).
+- Reports: `GET /reports/loans-by-month|overdue|fines|inventory|top-books|top-readers|reservations` + export csv/xlsx (Librarian/Admin).
+- Lost/damaged: `POST /loans/return {Outcome, CompensationAmount?}`, `POST /book-copies/{id}/found`.
+- Settings/demo: `GET|PUT /admin/loan-rule` (Admin ghi), `GET /admin/demo/snapshot`, `POST /admin/demo/cleanup-smoke {CLEAN_SMOKE_DATA}`, `POST /admin/demo/reset {RESET_DEMO_DATA}` (Admin + Development only).
+- Audit: `GET /audit-logs` + `/export` (Librarian/Admin).
+Chi tiết `docs/api.md`.
 
 ## Routes FE
-
-`/login` · `/catalog` · `/books/:id` · `/profile` · `/my-loans` · `/my-fines` · `/my-reservations` · `/notifications` · `/dashboard` · `/manage` · `/staff/loans/pending` · `/staff/loans` · `/staff/returns` · `/staff/fines` · `/staff/reservations` · `/staff/readers` (staff routes sau `/staff/*` đều cần Librarian/Admin).
+`/login` · `/catalog` · `/books/:id` · `/profile` · `/my-loans` · `/my-fines` · `/my-reservations` · `/notifications` · `/dashboard` · `/manage` · `/staff/loans/pending` · `/staff/loans` · `/staff/returns` · `/staff/fines` · `/staff/reservations` · `/staff/readers` · `/staff/import` · `/staff/reports` · `/staff/audit-logs` · `/staff/settings`
 
 ## Tài khoản demo
+Sinh viên `1871020223/123456` (bị chặn mượn: quá hạn + phạt 10.000đ) · Sinh viên sạch cho screenshot `1871020022/123456` · Thủ thư `thuthu/123456` · Admin `admin/123456` · Sinh viên khóa demo `1871020999` (đã khóa thẻ). Mật khẩu tạm tạo/đặt lại chỉ hiển thị 1 lần (course-demo flow).
 
-Sinh viên `1871020223/123456` (bị chặn mượn: quá hạn + phạt 10.000đ) · Thủ thư `thuthu/123456` · Admin `admin/123456` · Sinh viên khóa demo `1871020999` (đã khóa thẻ, không đăng nhập được). Mật khẩu tạm tạo/đặt lại chỉ hiển thị 1 lần (course-demo flow).
+## Counts thống nhất (final, DB dev)
+TotalTitles=61, ActiveTitles=61, TotalTitlesAll=61, TotalCopies=212, AvailableCopies=148, TotalAccounts=34, ActiveReaders=31, LockedAccounts=1, TotalCategories=8, ActiveLoans=3 (PendingApprovals=2, Borrowed=1 hiển thị), OverdueLoans=1, UnpaidFines=1 khoản 10.000đ, WaitingReservations=0, ReadyReservations=0. Dashboard/Readers/Catalog dùng cùng định nghĩa này (`GET /admin/demo/snapshot`).
 
 ## Quyết định kỹ thuật
-
-- Phạt theo ngày lịch VN; lưu DailyRate/Amount trên Fine; StaffReturns preview đọc DailyFine từ `/dashboard/loan-rule`.
-- Quota tính cả ReadyForPickup; duyệt mượn thường không vượt queue; gia hạn bị chặn khi có Waiting/Ready của người khác.
-- Hết hạn lấy (loan pickup + reservation ready): lazy expiration đầu các API liên quan.
-- Mật khẩu tạm hiển thị đúng 1 lần ở response/UI; server chỉ lưu PasswordHasher; không audit mật khẩu thô.
-- Route lazy loading; chunk Vuetify vẫn >500kB (ghi nhận, không chặn tính năng).
+- ClosedXML 0.104.2 (MIT) cho import/export .xlsx; không chạy macro; file upload không lưu trên server.
+- Bồi thường mất/hư: số staff nhập, fallback `Book.ReplacementPrice`; tách `ChargeType` khỏi phạt quá hạn (DailyRate=0 cho bồi thường).
+- StaffReturns: `dailyFine` khởi tạo null; chỉ hiển thị preview khi API trả thật; lỗi tải rule → alert, không âm thầm dùng 5.000đ.
+- Demo cleanup chỉ xóa bản ghi smoke theo pattern đã đánh dấu; reset toàn bộ chỉ Development + Admin + confirmation phrase.
+- Route lazy loading; chunk Vuetify chính vẫn >500kB (ghi nhận, không chặn tính năng).
 
 ## Hạn chế đã biết
-
-Chưa import Excel, chưa báo cáo nâng cao/export, chưa thanh toán phạt online (ghi nhận tại quầy), chưa xử lý mất sách đầy đủ. Mật khẩu tạm 1-lần-hiển-thị là lựa chọn course-demo có tài liệu. DB máy dev có thêm dữ liệu smoke P3 đánh dấu rõ “P3 Smoke/P3 Renew” + tài khoản test đã khóa — counts trong REPORT.md §6.
+Chưa thanh toán phạt/bồi thường online (ghi nhận tại quầy), chưa xử lý thiếu sách kiểu thư viện lớn, chưa background job (lazy expiration như cũ). Screenshot P4 được capture bằng CDP `Page.captureScreenshot` ở đúng viewport và kiểm chứng lại kích thước thật từ file PNG (xem REPORT §14).
 
 ## Chạy
-
 ```powershell
 dotnet ef database update --project backend/LibrarySystem.Api --startup-project backend/LibrarySystem.Api
 $env:ASPNETCORE_ENVIRONMENT="Development"; $env:ASPNETCORE_URLS="http://localhost:5080"
 dotnet run --project backend/LibrarySystem.Api   # 5080, Swagger /swagger (Development)
 dotnet test backend/LibrarySystem.Api.Tests/LibrarySystem.Api.Tests.csproj
 cd frontend; npm install; npm run dev            # 5173 (strictPort)
+npm run build
 ```
 
 ## Phase tiếp theo khuyến nghị
-
-Cleanup cuối: xóa AGENTS.md/CONTEXT.md/prompt.md/REPORT.md; trước đó tùy chọn import Excel + báo cáo tháng nếu còn thời gian và prompt phase yêu cầu.
+Cleanup cuối nộp bài: xóa `AGENTS.md`, `CONTEXT.md`, `prompt.md`, `REPORT.md` khỏi repo sau khi chốt bản cuối (không xóa trong P4).

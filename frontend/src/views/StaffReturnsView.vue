@@ -43,14 +43,21 @@
             <div class="font-weight-bold mb-2">Biên lai phạt dự kiến</div>
             <div v-if="preview.OverdueDays > 0">
               <div>Quá hạn: <strong>{{ preview.OverdueDays }} ngày</strong></div>
-              <div>Đơn giá: {{ fmtMoney(dailyFine) }} / ngày</div>
-              <div class="text-h6 font-weight-bold mt-2" style="color:#b91c1c">{{ fmtMoney(preview.OverdueDays * dailyFine) }}</div>
+              <div v-if="dailyFine == null" style="color:#b91c1c">Không tải được đơn giá phạt từ quy tắc mượn — hãy tải lại trang trước khi xác nhận.</div>
+              <template v-else>
+                <div>Đơn giá: {{ fmtMoney(dailyFine) }} / ngày</div>
+                <div class="text-h6 font-weight-bold mt-2" style="color:#b91c1c">{{ fmtMoney(preview.OverdueDays * dailyFine) }}</div>
+              </template>
               <div class="meta">Phạt sẽ ở trạng thái “Chưa đóng” — thu tại mục Quản lý phạt.</div>
             </div>
             <div v-else>
               <div class="text-success font-weight-bold">Trả đúng hạn — không phát sinh phạt.</div>
             </div>
           </v-card>
+          <v-select v-model="outcome" :items="outcomes" label="Kết quả trả sách" class="mt-4" />
+          <v-text-field v-if="outcome !== 'Normal'" v-model.number="compensation" label="Tiền bồi thường (VNĐ) — để trống sẽ lấy Giá thay thế của đầu sách nếu có" type="number" class="mt-2" />
+          <v-alert v-if="outcome === 'Lost'" type="warning" variant="tonal" class="mt-2">Báo mất: phiếu chuyển “Đã báo mất”, bản sao thành Mất, sinh viên nhận thông báo và khoản bồi thường riêng (không dùng đơn giá phạt quá hạn).</v-alert>
+          <v-alert v-if="outcome === 'Damaged'" type="warning" variant="tonal" class="mt-2">Hư hỏng: bản sao chuyển Hư hỏng, ghi tình trạng + bồi thường riêng. Phạt quá hạn (nếu có) vẫn tính riêng.</v-alert>
           <v-select v-model="condition" :items="conditions" label="Tình trạng sách khi trả" class="mt-4" />
           <v-textarea v-model="note" label="Ghi chú xử lý trả (tùy chọn)" rows="2" />
         </v-col>
@@ -83,13 +90,18 @@ const busy = ref(false)
 const error = ref('')
 const success = ref('')
 const conditions = ['Tốt', 'Hư hỏng nhẹ', 'Cần sửa chữa', 'Mất sách']
-const dailyFine = ref(5000)
+const dailyFine = ref(null)
+const outcome = ref('Normal')
+const compensation = ref(null)
+const outcomes = [{title:'Trả bình thường',value:'Normal'},{title:'Sách hư hỏng',value:'Damaged'},{title:'Mất sách',value:'Lost'}]
 
 function reset() {
   loanCode.value = ''
   copyCode.value = ''
   preview.value = null
   condition.value = 'Tốt'
+  outcome.value = 'Normal'
+  compensation.value = null
   note.value = ''
   error.value = ''
   success.value = ''
@@ -139,6 +151,8 @@ async function confirmReturn() {
       LoanCode: preview.value.LoanCode,
       Condition: condition.value,
       Note: note.value || null,
+      Outcome: outcome.value,
+      CompensationAmount: outcome.value === 'Normal' ? null : (compensation.value || null),
     })
     success.value = `${data.Message} Phiếu ${data.Loan.LoanCode} — bản sao ${data.Loan.CopyCode} đã về trạng thái còn sách.`
     preview.value = null
@@ -152,5 +166,5 @@ async function confirmReturn() {
     busy.value = false
   }
 }
-onMounted(async () => { try { const r = (await api.get('/dashboard/loan-rule')).data; dailyFine.value = r.DailyFine } catch { /* server vẫn là nguồn sự thật khi xác nhận trả */ } })
+onMounted(async () => { try { const r = (await api.get('/dashboard/loan-rule')).data; dailyFine.value = r.DailyFine } catch { dailyFine.value = null; error.value = 'Không tải được quy tắc mượn (đơn giá phạt) từ máy chủ. Phạt quá hạn dự kiến sẽ không hiển thị — máy chủ vẫn là nguồn sự thật khi xác nhận trả.' } })
 </script>

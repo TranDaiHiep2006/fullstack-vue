@@ -62,7 +62,9 @@
                 <tr><td class="meta" style="width:45%">Đầu sách đang lưu hành</td><td class="font-weight-medium"><v-btn variant="text" size="small" to="/manage">{{ d.TotalTitles }} đầu sách</v-btn></td></tr>
                 <tr><td class="meta">Bản sao vật lý</td><td class="font-weight-medium">{{ d.TotalCopies }} bản — {{ d.AvailableCopies }} bản còn trên kệ</td></tr>
                 <tr><td class="meta">Đang mượn</td><td><v-btn variant="text" size="small" to="/staff/loans">{{ d.ActiveLoans }} phiếu</v-btn></td></tr>
-                <tr><td class="meta">Bạn đọc đang hoạt động</td><td><v-btn variant="text" size="small" to="/staff/readers">{{ d.TotalUsers }} tài khoản</v-btn></td></tr>
+                <tr><td class="meta">Tài khoản (tổng)</td><td class="font-weight-medium">{{ d.TotalAccounts ?? d.TotalUsers }} tài khoản — <v-btn variant="text" size="small" to="/staff/readers">quản lý bạn đọc</v-btn></td></tr>
+                <tr><td class="meta">Bạn đọc đang hoạt động / Đã khóa</td><td class="font-weight-medium">{{ d.ActiveReaders ?? '—' }} đang hoạt động • {{ d.LockedAccounts ?? '—' }} đã khóa</td></tr>
+                <tr><td class="meta">Đầu sách (tổng / đang lưu hành)</td><td class="font-weight-medium">{{ d.TotalTitlesAll ?? d.TotalTitles }} / {{ d.TotalTitles }}</td></tr>
               </tbody>
             </v-table>
           </v-card>
@@ -75,11 +77,12 @@
                 <tr><td class="meta">Số cuốn tối đa</td><td class="font-weight-medium">{{ rule.MaxBooks }} cuốn</td></tr>
                 <tr><td class="meta">Hạn mượn / Gia hạn</td><td class="font-weight-medium">{{ rule.LoanDays }} ngày · {{ rule.MaxRenewals }} lần +{{ rule.RenewalDays }} ngày</td></tr>
                 <tr><td class="meta">Cửa sổ lấy sách</td><td class="font-weight-medium">{{ rule.PickupWindowHours }} giờ</td></tr>
-                <tr><td class="meta">Phạt quá hạn</td><td class="font-weight-medium">{{ fmtMoney(rule.DailyFine) }} / ngày / cuốn</td></tr>
+                <tr><td class="meta">Phạt quá hạn</td><td class="font-weight-medium">{{ rule.DailyFine == null ? '—' : fmtMoney(rule.DailyFine) + ' / ngày / cuốn' }}</td></tr>
                 <tr><td class="meta">Chặn mượn mới</td><td class="font-weight-medium">Quá hạn: {{ rule.BlockOnOverdue ? 'Có' : 'Không' }} · Phạt chưa đóng: {{ rule.BlockOnUnpaidFine ? 'Có' : 'Không' }}</td></tr>
               </tbody>
             </v-table>
-            <div class="meta mt-2">Mọi ngưỡng đọc từ bảng LoanRule — sửa ở cơ sở dữ liệu sẽ áp dụng ngay cho nghiệp vụ.</div>
+            <div class="meta mt-2">Mọi ngưỡng đọc từ bảng LoanRule (API).<v-btn variant="text" size="small" to="/staff/settings">Mở cài đặt</v-btn></div>
+            <v-btn v-if="auth.isAdmin" variant="outlined" size="small" prepend-icon="mdi-cog-outline" to="/staff/settings" class="mt-2">Sửa quy tắc mượn / dữ liệu demo</v-btn>
           </v-card>
         </v-col>
       </v-row>
@@ -90,14 +93,16 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { api, errMsg, fmtMoney } from '../api/http'
+import { useAuth } from '../stores/auth'
 const d = ref(null)
-const rule = ref({ MaxBooks: 5, LoanDays: 14, RenewalDays: 7, MaxRenewals: 1, PickupWindowHours: 48, DailyFine: 5000, BlockOnOverdue: true, BlockOnUnpaidFine: true })
+const rule = ref({ MaxBooks: '—', LoanDays: '—', MaxRenewals: '—', RenewalDays: '—', PickupWindowHours: '—', DailyFine: null, BlockOnOverdue: '—', BlockOnUnpaidFine: '—' })
+const auth = useAuth()
 const loading = ref(true)
 const error = ref('')
 onMounted(async () => {
   try {
     d.value = (await api.get('/dashboard/summary')).data
-    try { rule.value = (await api.get('/dashboard/loan-rule')).data } catch { /* giữ mặc định hiển thị, server vẫn tính */ }
+    try { rule.value = (await api.get('/dashboard/loan-rule')).data } catch { rule.value = { MaxBooks: '—', LoanDays: '—', MaxRenewals: '—', RenewalDays: '—', PickupWindowHours: '—', DailyFine: null, BlockOnOverdue: '—', BlockOnUnpaidFine: '—' }; error.value = 'Không tải được quy tắc mượn từ máy chủ.' }
   } catch (e) { error.value = errMsg(e) } finally { loading.value = false }
 })
 </script>

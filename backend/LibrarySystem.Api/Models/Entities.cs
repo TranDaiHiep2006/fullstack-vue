@@ -88,6 +88,8 @@ public class Book
     public string? Description { get; set; }
     public string? CoverColor { get; set; }
     public string? ShelfLocation { get; set; }
+    // P4: giá thay thế khi mất sách (VNĐ). Nullable — khi nhập/xử lý mất sách, thủ thư có thể nhập số tiền bồi thường trực tiếp nếu chưa có giá này.
+    public decimal? ReplacementPrice { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
@@ -141,9 +143,18 @@ public class Loan
     public ICollection<Fine> Fines { get; set; } = new List<Fine>();
 }
 
+public static class FineChargeTypes
+{
+    public const string Overdue = "Overdue";
+    public const string LostBook = "LostBook";
+    public const string DamagedBook = "DamagedBook";
+}
+
 public class Fine
 {
     public int Id { get; set; }
+    // P4: Overdue | LostBook | DamagedBook — tách bạch phạt quá hạn khỏi tiền bồi thường mất/hư sách trong danh sách & báo cáo.
+    public string ChargeType { get; set; } = FineChargeTypes.Overdue;
     public int LoanId { get; set; }
     public Loan? Loan { get; set; }
     public int StudentId { get; set; }

@@ -38,6 +38,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasOne(x => x.Category).WithMany(c => c.Books)
                 .HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Restrict);
             e.Property(x => x.Title).HasMaxLength(300);
+            e.Property(x => x.ReplacementPrice).HasPrecision(18, 0);
         });
 
         b.Entity<BookCopy>(e =>

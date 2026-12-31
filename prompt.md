@@ -1,19 +1,30 @@
-# P3 — Visual Polish, Reservations, Reader Management and Automated Tests
+# P4 — Excel Import, Reports, Lost/Damaged Handling, Loan Rules and Audit
 
-You are the implementation agent for this repository. Read `AGENTS.md`, `CONTEXT.md`, then this entire `prompt.md` before writing code. Complete Phase P3, verify it by actually running the applications and visually inspecting screens at desktop and narrow widths, update `CONTEXT.md`, write `REPORT.md`, commit everything, and push to GitHub.
+You are the implementation agent for this repository. Read `AGENTS.md`, `CONTEXT.md`, then this entire `prompt.md` before writing code. Complete Phase P4, verify it by actually running the applications and visually inspecting screens, update `CONTEXT.md`, write `REPORT.md`, commit everything, and push to GitHub.
 
 Do not ask questions unless a real blocker makes implementation impossible. For minor choices, use the defaults in this prompt and record the decision in `REPORT.md`.
 
+## Communication language and final message
+
+- Write every chat message, progress update, background-task summary, question and final reply in **English**. Do not switch to Chinese or Vietnamese in chat, even if tool output, code comments or UI text use another language.
+- The product UI remains Vietnamese. User-facing error messages in the application remain Vietnamese. This English rule applies to agent-to-owner chat communication.
+- Do not end with only a short background-task notice such as “task finished, no further action needed.” That makes the owner think something failed or was left unfinished.
+- Your final chat reply must be a detailed completion summary in English, followed by the full `REPORT.md` content. The summary must clearly state:
+  1. Phase name and whether it is complete, partially complete or blocked.
+  2. Main features implemented.
+  3. P3 issues fixed.
+  4. Verification actually run: builds, automated tests with pass/fail counts, API smoke tests, dev-server check and visual inspection.
+  5. Screenshot folder and confirmation that actual pixel dimensions are listed in `REPORT.md`.
+  6. Demo-data/count status after cleanup.
+  7. Known limitations or unfinished items, stated plainly.
+  8. Commit hash, branch and push result.
+  9. Recommended next phase.
+- If a background task finishes after the main work, send a clear English follow-up explaining what the task was, whether it succeeded, and whether any action is still needed. Never leave only an unexplained foreign-language background-task message as the final visible update.
+- Update `AGENTS.md` with this communication rule so future phases also use English in chat and end with a detailed completion summary.
+
 ## 0. Repository policy
 
-This is a university assignment. Temporary AI workflow files are:
-
-- `AGENTS.md`
-- `CONTEXT.md`
-- `prompt.md`
-- `REPORT.md`
-
-Keep and commit them during development for phase continuity. They must be removed in the final cleanup phase before submission. Do not delete them in P3.
+This is a university assignment. Temporary AI workflow files are `AGENTS.md`, `CONTEXT.md`, `prompt.md` and `REPORT.md`. Keep and commit them during development for phase continuity. They must be removed in the final cleanup phase before submission. Do not delete them in P4.
 
 Only commit project files, useful documentation/screenshots and temporary workflow files. Never commit secrets, local settings, build output, dependency folders, database files, temporary scripts, raw logs or machine-specific paths.
 
@@ -21,241 +32,226 @@ Only commit project files, useful documentation/screenshots and temporary workfl
 
 Repository: `TranDaiHiep2006/fullstack-vue`
 
-P2 commit: `649859d feat: implement borrowing return and fine workflow (P2)`
+P3 commit: `a23a530 feat: add reservations reader management and polish UI (P3)`
 
-Implemented:
+Implemented: catalog/detail/management, borrow registration, approval/rejection, pickup, renewal, return, overdue fines, payment/waiver, reservations FIFO, reader management, notifications, audit logs, automated xUnit tests 8/8.
 
-- ASP.NET Core 8 API + EF Core + SQL Server.
-- Vue 3 + Vite + Vuetify 4 front-end.
-- JWT roles Student, Librarian, Admin.
-- Book catalog/detail/management.
-- Borrow registration, eligibility checks, approval/rejection, pickup, cancellation, renewal, return, overdue fine, fine payment/waiver.
-- Notifications and audit logs.
-- `AGENTS.md`, `CONTEXT.md`, API/database/architecture docs.
-- 12 screenshots in `docs/screenshots/p2/`.
+## 2. P3 issues that must be fixed first
 
-The owner reviewed P2 screenshots. The workflow is functional, but the interface still needs serious visual polish before it looks like a finished university library system.
+The owner reviewed the actual P3 screenshot files. Fix these before claiming visual polish is complete:
 
-## 2. P2 visual and correctness issues that must be fixed first
+1. **Screenshot dimensions do not match the report.** Report claimed desktop 1440×900 and mobile 390×844, but every PNG in `docs/screenshots/p3/` is actually 962×965, including the two mobile screenshots. Retake screenshots with verified pixel dimensions. In `REPORT.md`, list each screenshot filename with its actual width×height read from the file. Do not claim a viewport size that the saved file does not prove.
+2. **Screenshots are cropped/shifted.** Several P3 images show large gray margins, content cut off on the right, missing sidebar/topbar context, and tables ending abruptly. Determine whether this is only screenshot tooling or a real layout overflow. Fix real overflow; capture full viewport images that show the complete screen without cropping.
+3. **Test data is visible in product screenshots.** P3 screenshots show `P3 Smoke Book 333a1c`, `P3 Reader A/B`, `P3 Smoke Librarian`, `P3 Renew Book` and similar records. Demo screenshots must show clean seeded data only. Provide a safe, documented way to reset/reseed a demo database or remove clearly marked smoke-test records without deleting owner data silently. Before screenshots, verify no `P3 Smoke`, `P3 Reader`, `P3 Renew` or locked smoke accounts appear in catalog/readers/reservations/dashboard.
+4. **Counts disagree.** P3 report/dashboard/readers show different totals: books 63 vs 64 depending on timing, users 34 on dashboard vs 41 in readers. Unify count definitions and labels. Dashboard, readers page, catalog and report must explain the same numbers: total titles, active titles, total copies, available copies, total accounts, active readers, locked accounts. No unexplained mismatch.
+5. **Daily fine fallback still hard-codes 5000 in front-end state.** Initial UI state may use a neutral loading value, but displayed fine preview must come from `LoanRule` API. If the rule cannot load, show an error instead of silently using 5,000đ.
+6. **Book detail eligibility panel is too dominant/orange.** Make eligibility calm and readable: pass/fail checklist with semantic colors, block reasons concise, borrow/reserve action clear. Do not show a large warning block when the user is eligible.
+7. **Catalog/manage tables still feel cramped in screenshots.** Verify at true 1440px width. Titles/authors must be readable, actions visible, filters aligned, pagination clear, no right-edge cropping.
 
-Inspect the P2 screenshots yourself. They were captured at about 769px wide, so the permanent 224px sidebar squeezes content and tables. Fix the real layout, not only the screenshot size.
+## 3. P4 objective
 
-Required fixes:
+Add the next useful library functions gradually:
 
-1. **Staff fines shows `NaNđ`.** Cause visible in code: `unpaidTotal` already returns `fmtMoney(...)`, then the template calls `fmtMoney(unpaidTotal)` again. Fix this and search the whole front-end for double formatting, `NaN`, `undefined`, raw enum values and English UI labels.
-2. **Staff returns hard-codes 5,000đ** in the preview calculation. Fine preview must use the current `LoanRule.DailyFine` from the API, never a hard-coded value. The server remains authoritative.
-3. **Date inputs show `mm/dd/yyyy`.** Use a Vietnamese date-picker/input pattern consistently. Display dates as `dd/MM/yyyy`; do not leave browser-locale English placeholders in the UI.
-4. **Profile shows role `Student` in English.** Map all roles/statuses/payment methods to Vietnamese labels everywhere.
-5. **Tables are squeezed.** Book titles break into narrow columns, dates/status/actions are cramped, and horizontal scrolling is not obvious. Set sensible minimum column widths, allow controlled horizontal scroll, keep important columns readable, and use responsive card/list layouts where tables cannot fit.
-6. **Sidebar behavior is not responsive enough.** On desktop keep a clear sidebar. On narrow screens collapse to icons or a temporary drawer with a menu button. Content must not be trapped in a narrow column beside a permanent sidebar.
-7. **Catalog covers have tiny unreadable text.** Generated covers should look deliberate: readable title/author at detail size, clean thumbnail/initials/category mark in lists. Do not render miniature paragraphs.
-8. **Book detail eligibility is below the fold in the screenshot.** On desktop, cover/metadata, description, eligibility and borrow action should be visible in a balanced layout without excessive scrolling. Copy table follows below.
-9. **Dashboard cards are generic.** Make the dashboard operational: urgent queues first, counts linked to filtered lists, overdue/fine actions clear, loan rules secondary. Avoid eight equal decorative cards dominating the page.
-10. **Login screen is plain and demo accounts are exposed too prominently.** Keep demo help discreet for course demo, improve balance, library identity, opening-hours/location facts and form polish without marketing hero or gradient.
-11. **Screenshots must be retaken at desktop width.** Capture main screens at 1440×900 or similar, plus at least two narrow/mobile screenshots to prove responsive behavior. Replace or supplement P2 screenshots with `docs/screenshots/p3/`. Keep only useful non-sensitive images.
-12. **Chunk size warning remains.** Add route-level lazy loading/code splitting where straightforward. Do not break routing/auth to chase bundle size.
+1. Excel import for books and physical copies, with template download, preview, validation and import result report.
+2. Reports and export for loans, returns, overdue books, fines and inventory.
+3. Lost/damaged book handling.
+4. Loan-rule settings UI for Admin.
+5. Audit-log viewer for Admin/Librarian.
+6. Demo-data reset/cleanup tooling and count consistency.
 
-Visual direction:
+Final submission cleanup is a later phase. Do not delete temporary AI workflow files in P4.
 
-- Real Vietnamese university library operations system, calm and dense.
-- White/neutral gray surfaces, deep green only as accent.
-- No beige everywhere, no green on every chip/button/chart, no gradients/glassmorphism/emoji/marketing hero.
-- Radius 6–8px, 1px borders, minimal shadow.
-- Be Vietnam Pro or Inter, Vietnamese UI, mono only for codes/ISBN.
-- Semantic status colors only.
-- Tables fill available height where appropriate; avoid large blank lower halves.
-- Every screen must have loading, empty, error and success feedback states.
+## 4. Excel import
 
-## 3. P3 objective
+Implement book/copy import end to end.
 
-After fixing P2 issues, add the next useful functions gradually:
+Requirements:
 
-1. Reservation queue for out-of-stock books.
-2. Reader/user management for Librarian/Admin.
-3. Automated back-end tests for core loan/fine/reservation rules.
-4. Small operational improvements that make the existing workflow coherent.
+- Librarian/Admin can download an `.xlsx` template with Vietnamese headers, example rows and notes.
+- Librarian/Admin can upload `.xlsx` and optionally `.csv` if straightforward. Validate file type, size limit and sheet structure.
+- Preview before committing: parsed rows, valid/invalid counts, row-level errors and warnings.
+- Import modes: create new titles only; update existing title by ISBN; add copies to existing title. Default safe mode must not overwrite existing data silently.
+- Fields: title, author, ISBN, category, publisher, publication year, language, page count, description, shelf location, copy codes or copy quantity, copy condition/status.
+- Validation: required title/author/ISBN/category, ISBN format/uniqueness, year range, page count positive, category exists or explicit create-category option, copy code uniqueness, duplicate rows inside file, duplicate ISBN/copy code against database.
+- Transaction behavior: either all valid rows import and invalid rows are reported, or whole file rolls back. Choose one, document it, and make UI wording match. Preferred for course demo: import valid rows, skip invalid rows, return detailed result. No partial copy creation for a failed book row.
+- Import result: created titles, updated titles, created copies, skipped rows, error list with row number/field/message. Allow downloading error report as Excel/CSV if feasible.
+- Audit import events with actor, filename, counts and mode. Do not store uploaded file permanently unless needed; if stored, keep it out of Git and document retention.
+- Front-end import page/dialog in Book Management: template download, file picker/drag-drop, preview table, mode selection, confirm import, result summary and error table.
+- Include a small sample import file in docs or generated template only; do not commit large binary fixtures unless useful and small.
 
-Excel import, advanced reports/export and final submission cleanup are later phases. Do not fake them.
+Use a maintained Excel library compatible with .NET 8. Document package and license. Do not use unsafe macros or execute uploaded content.
 
-## 4. Reservation workflow
+## 5. Reports and export
 
-Implement reservations end to end.
+Implement reports from real database data. No fake charts or invented totals.
 
-Rules:
+Reports:
 
-- Student can reserve a book title only when no copy is currently available for normal borrowing, unless a documented rule allows reserving while copies are available. Default: reservation is for out-of-stock titles.
-- Student cannot reserve a title they already have pending/approved/borrowed, or already have an active reservation for.
-- Student must be eligible in general: active account, card not expired, no overdue book, no unpaid fine, below max-book quota counting active loans plus ready reservations where appropriate. Document quota treatment.
-- Reservation states: `Waiting`, `ReadyForPickup`, `Fulfilled`, `Cancelled`, `Expired`.
-- Queue order is first-come-first-served by creation time.
-- When a copy is returned or becomes available, assign it to the first waiting reservation for that title: copy becomes `Reserved`, reservation becomes `ReadyForPickup`, pickup deadline is now + pickup window from `LoanRule`, student receives notification.
-- Student can view own reservations, queue position, status, pickup deadline and cancel waiting/ready reservations.
-- Cancelling/expiring a ready reservation releases the copy to the next waiting reservation or back to Available.
-- Librarian/Admin can view reservation queue by title/student/status, cancel a reservation with reason, and confirm pickup by converting a ready reservation into a borrowed loan.
-- Pickup conversion must create a normal `Loan` in `Borrowed` state with due date from `LoanRule`, mark reservation `Fulfilled`, copy `Borrowed`, audit and notify.
-- Renewal remains blocked when another student has a waiting/ready reservation for the title.
-- Approval of a normal borrow registration must not jump ahead of a ready/waiting reservation queue for the same title. If copies are available but a queue exists, the queue gets priority.
-- Lazy expiration is acceptable if consistent, but expired ready reservations must release copies to the next person during relevant API calls. Document the mechanism.
+- Loans by month: registrations, approvals, pickups/borrows, returns, overdue returns.
+- Current overdue list: student, book, copy, due date, overdue days, estimated fine.
+- Fine report: unpaid/paid/waived counts and amounts by month/status.
+- Inventory report: titles/copies by category, available/borrowed/reserved/repair/lost/damaged/withdrawn.
+- Most borrowed books and most active readers for a selected period.
+- Reservation report: waiting/ready/fulfilled/cancelled/expired counts and average wait if data supports it.
 
-API endpoints, or equivalent REST design documented in `docs/api.md`:
+UI:
 
-- `POST /api/reservations` — Student creates reservation for a book.
-- `GET /api/reservations/my` — Student list with queue position/status.
-- `POST /api/reservations/my/{id}/cancel` — Student cancels own reservation.
-- `GET /api/reservations` — Librarian/Admin queue with filters/pagination.
-- `POST /api/reservations/{id}/cancel` — Librarian/Admin cancels with reason.
-- `POST /api/reservations/{id}/pickup` — Librarian/Admin converts ready reservation to loan.
-- Book detail/catalog DTOs should include reservation count and whether current student can reserve, already reserved, or should borrow normally.
+- Staff reports page with date-range filters, summary cards linked to detail tables, simple bar/line charts only from real aggregated data, and tables below charts.
+- Export current report/detail table to Excel and/or CSV. Export must respect filters and role permissions.
+- Print-friendly view for overdue list and fine report if feasible.
+- Empty states when no data in selected period.
 
-Front-end:
+API:
 
-- Book detail: if copies available, show borrow registration; if out of stock, show reserve button, queue length, eligibility/block reason and current reservation state.
-- Student reservations page or section in My Loans: queue position, status, created date, pickup deadline, cancel action.
-- Staff reservations page: queue table, filters, cancel dialog, pickup confirmation.
-- Notifications for reservation ready, cancelled, expired and fulfilled.
+- Aggregated report endpoints with date range and category/status filters.
+- Export endpoints returning file download with safe filename and content type.
+- Librarian/Admin only. Student cannot access reports/exports.
+- Report totals must reconcile with dashboard/list counts for the same filters.
 
-Transactions/concurrency:
+## 6. Lost/damaged handling
 
-- Return, reservation assignment, cancellation, expiry and pickup conversion must be transactional.
-- The same copy must not be assigned to two reservations/loans.
-- Repeated calls must not duplicate loans, notifications or audit entries beyond the intended event.
-
-## 5. Reader/user management
-
-Implement reader management for Librarian/Admin and account administration for Admin.
+Implement lost/damaged workflow.
 
 Rules:
 
-- Librarian/Admin can search readers by name, student code, class, faculty, status and role.
-- Librarian/Admin can view reader detail: profile, card dates, active loans, pending registrations, reservations, overdue count, unpaid fine total and recent history.
-- Librarian/Admin can create a student reader account with required fields and temporary password. Password must be hashed; never return it after creation except showing the temporary password once in the creation response/UI if that is the chosen course-demo flow. Document the choice.
-- Librarian/Admin can update reader profile fields: full name, email, phone, class, faculty, card issue/expiry dates.
-- Librarian/Admin can lock/unlock a reader card/account with reason. Locked/inactive students cannot log in or register/reserve/renew. Existing loans/fines remain visible and return/payment processing still works.
-- Admin can create/update Librarian/Admin accounts and change roles. Librarian cannot create Admin or promote users.
-- Admin can reset a user's password to a temporary password. Librarian may reset student passwords only if documented; otherwise Admin only.
-- Prevent deleting users with history. Use deactivate/lock instead.
-- Audit user creation, profile update, lock/unlock, role change and password reset. Never audit plain-text passwords.
+- Librarian/Admin can mark a borrowed copy as lost or damaged during return processing or from loan detail.
+- Lost book: loan closes as `Lost` or equivalent documented state, copy becomes `Lost`, student receives notification, audit log is written.
+- Damaged book: return is recorded, copy becomes `Damaged` or `Repair`, condition/note required, student notification/audit.
+- Compensation/fine: create a separate fine/charge record with reason `Mất sách` or `Hư hỏng sách`, amount entered by staff or calculated from a documented rule. Do not reuse overdue daily rate as book price. If book replacement price is not in schema, add a nullable replacement price field to Book and seed realistic values, or require staff-entered compensation amount with reason. Document the choice.
+- Overdue fine and lost/damaged compensation must be distinguishable in fine list/report.
+- If a lost copy is later found, Admin/Librarian can mark it found/available with audit; do not automatically erase compensation history. Document whether paid compensation is refundable or only waivable by Admin.
+- Reservation queue: when a borrowed copy is lost/damaged and no copy becomes available, do not assign that copy to reservations. If another copy is available, queue priority still applies.
 
-API endpoints, or equivalent documented design:
+UI:
 
-- `GET /api/users` — Librarian/Admin, filters/pagination.
-- `GET /api/users/{id}` — Librarian/Admin detail with summary/history.
-- `POST /api/users` — Librarian/Admin for Student; Admin for staff roles.
-- `PUT /api/users/{id}` — profile/card update with role restrictions.
-- `POST /api/users/{id}/lock` and `POST /api/users/{id}/unlock` with reason.
-- `POST /api/users/{id}/reset-password` — Admin, or Librarian for students if documented.
-- Student must not access user-management endpoints.
+- Return screen condition options: normal, damaged, lost, with compensation amount/reason fields when needed.
+- Loan detail/staff loans action for mark lost where appropriate.
+- Fine list shows charge type/reason clearly.
+- Inventory/report counts include lost/damaged.
 
-Front-end:
+## 7. Loan-rule settings
 
-- Staff readers page: searchable/filterable table, status chips, loan/fine summary, create/edit dialog, lock/unlock confirmation, reset-password dialog.
-- Reader detail drawer/page: profile, card status, current loans/reservations/fines and recent history.
-- Admin-only controls hidden for Librarian and enforced on server.
-- Change-password UI for current user if not already present.
+Implement Admin loan-rule settings UI and API.
 
-## 6. Automated tests
+- Admin can view/update: max books, loan days, renewal days, max renewals, pickup window hours, daily fine, block on overdue, block on unpaid fine.
+- Validation: positive integers, reasonable ranges, daily fine non-negative, pickup window positive.
+- Changes apply to future registrations/approvals/pickups/renewals/fine calculations. Existing loans keep due dates; existing fines keep stored daily rate/amount.
+- Audit rule changes with old/new values.
+- Librarian can view rules read-only; Student sees relevant rules in borrow/reserve UI.
+- Dashboard/settings page must show current rules from API, not hard-coded defaults.
 
-Add a back-end test project, for example xUnit, covering core rules without depending on the owner's SQL Server database.
+## 8. Audit-log viewer
 
-Use EF Core InMemory or SQLite in-memory where appropriate. Tests must be deterministic and not require network access.
+- Admin can view audit logs with filters: actor, action, entity type, date range, keyword.
+- Librarian may view operational audit logs if documented; otherwise Admin only. Enforce on server.
+- Detail view shows actor, action, entity, summary, timestamp and safe metadata. Never show passwords, tokens or secrets.
+- Pagination and export CSV/Excel if feasible.
+- Audit coverage must include P4 events: import, report export if appropriate, lost/damaged, loan-rule change, demo reset/cleanup.
 
-Cover at least:
+## 9. Demo data reset and count consistency
 
-- Eligibility blocks: quota, overdue, unpaid fine, duplicate title, expired card, inactive account.
-- Fine calculation: return on due date = 0 days; 3 overdue days × daily rate; repeated return does not duplicate fine.
-- Renewal: eligible renewal extends due date; second renewal blocked; overdue renewal blocked; reservation blocks renewal.
-- Approval allocates one copy and prevents double allocation in the tested scenario.
-- Reservation queue: out-of-stock reserve, return assigns copy to first waiting student, cancel/expire passes copy to next student, pickup converts reservation to loan.
-- Authorization/ownership logic where feasible at service/controller level.
+Provide a safe way to return to clean demo data for screenshots/defense.
 
-Refactor business logic into testable services if needed. Do not rewrite the whole back-end only for tests.
+Options, choose and document one:
 
-Report exact test command and result, including number passed/failed.
+- Admin-only demo reset endpoint/UI with explicit confirmation, disabled outside Development unless a config flag enables it.
+- CLI/script documented in README that drops/reseeds only the configured development database after confirmation.
+- Cleanup command that removes only clearly marked smoke-test records by prefix/pattern and reports what it removed.
 
-## 7. Data and seed consistency
+Safety:
 
-- Seed remains idempotent.
-- Add only the seed data needed to demo reservations/readers clearly: at least one out-of-stock title with waiting reservations, one ready reservation if coherent, locked reader example and readers with different loan/fine states.
-- Counts in UI/report must match database/API.
-- Clean up test-created records or identify them clearly. Final report counts must be exact.
-- The owner's dev database may contain one extra P1 smoke-test book/copy. Do not silently delete owner data. Report fresh-seed counts separately from current dev-database counts if they differ.
+- Never silently delete owner data.
+- Require explicit confirmation and environment/config guard.
+- Show counts before/after.
+- After reset/cleanup, seeded demo accounts still work, catalog/readers/reservations contain no smoke-test names, dashboard/readers/catalog counts reconcile.
+- Seed remains idempotent on a fresh database.
 
-## 8. Documentation
+Unify count definitions in API/docs/UI:
 
-Update:
+- Total titles vs active titles.
+- Total copies vs available copies.
+- Total accounts vs active readers vs locked accounts.
+- Active loans vs pending vs waiting pickup vs overdue derived.
 
-- `README.md`: P3 features, run/test commands, demo accounts, current limitations.
-- `docs/architecture.md`: reservation queue, reader management, responsive UI approach, test strategy.
-- `docs/database.md`: reservation/user status fields and relationships.
-- `docs/api.md`: reservation/user endpoints, roles, errors and examples.
-- `CONTEXT.md`: current state after P3.
-- `REPORT.md`: detailed P3 report.
+## 10. Tests and verification
 
-Documentation must be truthful. Do not claim Excel import, advanced reports or final cleanup are complete.
+Extend automated tests. Existing xUnit tests must still pass.
 
-## 9. Verification
+Add tests for:
 
-Actually run the project. At minimum:
+- Excel import validation: valid row, duplicate ISBN, duplicate copy code, missing category, invalid year, mixed valid/invalid file result.
+- Report aggregation: loans/fines/inventory totals reconcile with seeded/test data.
+- Lost/damaged: loan/copy states, compensation fine creation, reservation not assigned lost copy.
+- Loan-rule update validation and future-only effect.
+- Audit viewer authorization and filtering where feasible.
+- Demo cleanup/reset guard: cannot run without confirmation/config; marked smoke records removed, seeded records remain.
 
-- Back-end build succeeds.
-- Automated tests pass; report count.
-- Front-end production build succeeds.
-- Front-end dev server starts on the expected port or exact blocker is diagnosed.
-- API smoke tests with real HTTP calls:
-  - Staff fines total no longer shows `NaNđ` in UI/API data path.
-  - Return preview uses LoanRule daily fine.
-  - Student reserves out-of-stock book; duplicate reservation blocked.
-  - Return of a copy assigns it to first waiting reservation and notifies student.
-  - Cancel/expire ready reservation passes copy to next waiting student or Available.
-  - Staff pickup converts ready reservation to Borrowed loan.
-  - Renewal blocked by reservation.
-  - Librarian creates/updates/locks/unlocks student; locked student cannot log in/register.
-  - Librarian cannot create/promote Admin; Admin can.
-  - Student cannot access user/reservation staff endpoints or another student's data.
-- Visual inspection with screenshots:
-  - Desktop 1440×900: login, catalog, book detail with borrow action, book detail out-of-stock/reserve action, my loans, my reservations, my fines, dashboard, staff pending loans, staff reservations, staff returns, staff fines, readers, book management.
-  - Narrow/mobile width: catalog and one table-heavy screen proving sidebar/table behavior.
-  - Save under `docs/screenshots/p3/` with clear filenames.
-  - Check for `NaN`, `undefined`, English labels, squeezed tables, blank lower halves, overlapping dialogs and console errors.
-- Clean up test data or identify it. Final counts exact and reproducible.
+Verification:
 
-## 10. Git and report workflow
+- Back-end build and tests pass; report exact test count.
+- Front-end production build and dev server pass.
+- API smoke tests with real HTTP calls for import preview/commit, report/export, lost/damaged, loan-rule update, audit list, demo cleanup/reset and role restrictions.
+- Visual inspection with verified screenshot dimensions:
+  - Desktop 1440×900: login, catalog, book detail borrow, book detail reserve, dashboard, import preview/result, reports, staff returns lost/damaged, loan-rule settings, audit logs, readers, manage.
+  - Narrow/mobile 390×844: catalog and one table-heavy screen.
+  - Save under `docs/screenshots/p4/`; list filename and actual pixel dimensions in report.
+  - Screenshots must show clean demo data, complete viewport, no cropping, no smoke-test names, no `NaN`, no `undefined`, no unexplained English labels.
+- Clean up test data through the new safe mechanism or identify it clearly. Final counts exact and reconciled.
+
+## 11. Documentation
+
+Update `README.md`, `docs/architecture.md`, `docs/database.md`, `docs/api.md`, `CONTEXT.md` and `REPORT.md`.
+
+Document:
+
+- Import template fields, modes, validation and transaction behavior.
+- Report definitions and export behavior.
+- Lost/damaged compensation rules.
+- Loan-rule settings effect on existing loans/fines.
+- Audit viewer permissions.
+- Demo reset/cleanup safety and count definitions.
+- Current limitations and final cleanup remaining.
+
+## 12. Git and report workflow
 
 - Work on branch `main`.
-- Keep one current `prompt.md`; do not create `prompt-p3.md`.
+- Keep one current `prompt.md`; do not create `prompt-p4.md`.
 - Temporary AI workflow files remain during development and will be removed in final cleanup.
 - Write `REPORT.md` with:
   1. Phase and summary.
   2. Environment and versions.
-  3. P2 visual/correctness issues fixed.
+  3. P3 screenshot/count/test-data issues fixed.
   4. What was implemented.
   5. Files/folders created or changed.
-  6. Database/schema/seed state with exact counts.
+  6. Database/schema/seed/demo-reset state with exact reconciled counts.
   7. API endpoints implemented.
   8. Front-end screens implemented.
-  9. Reservation and reader-management business rules.
+  9. Import/report/lost-damaged/loan-rule/audit business rules.
   10. Automated tests added and results.
-  11. How to run locally.
+  11. How to run locally, including import template and demo reset.
   12. Demo accounts.
   13. Verification commands and actual results.
-  14. Screenshots/visual-check notes, including desktop and narrow widths.
+  14. Screenshots with filename and actual pixel dimensions.
   15. Known limitations, unfinished items and risks.
   16. Recommended next phase.
   17. Commit hash and push result.
-- Commit code, docs, screenshots, `AGENTS.md`, `CONTEXT.md`, `prompt.md` and `REPORT.md` in one clear P3 commit, for example `feat: add reservations reader management and polish UI (P3)`.
+- Commit code, docs, screenshots, `AGENTS.md`, `CONTEXT.md`, `prompt.md` and `REPORT.md` in one clear P4 commit, for example `feat: add import reports lost-book handling and settings (P4)`.
 - Push to GitHub. Do not amend a pushed commit. Do not force-push.
-- In your final chat reply, paste the full `REPORT.md` content and include commit hash and push result. If too long, paste in consecutive messages without omitting sections.
+- In your final chat reply, first write the detailed English completion summary required in “Communication language and final message”, then paste the full `REPORT.md` content and include commit hash and push result. If too long, paste in consecutive messages without omitting sections. Do not replace the detailed summary with a short background-task completion notice.
 
-## 11. Acceptance criteria for P3
+## 13. Acceptance criteria for P4
 
-P3 is accepted only if:
+P4 is accepted only if:
 
-- P2 visual bugs are fixed, including `NaNđ`, hard-coded fine preview, English date/role labels, squeezed tables and non-responsive sidebar.
-- Desktop screenshots look like a finished library operations system, not a squeezed template.
-- Reservation queue works end to end with fair FIFO assignment and notifications.
-- Reader management works with correct Librarian/Admin restrictions.
-- Automated tests cover core loan/fine/reservation rules and pass.
-- Back-end/front-end builds pass and dev server runs or blocker is precisely diagnosed.
-- Role/ownership restrictions are verified.
+- Screenshot dimensions and content are truthful, complete and clean of smoke-test data.
+- Dashboard/catalog/readers/report counts reconcile with documented definitions.
+- Excel import preview/validation/commit/result works with real files.
+- Reports/exports use real data and reconcile with lists/dashboard.
+- Lost/damaged workflow updates loan/copy/fine/reservation states correctly.
+- Admin can update loan rules safely; existing loans/fines keep history.
+- Audit logs are viewable with correct permissions and no secrets.
+- Demo reset/cleanup is safe, guarded and documented.
+- Automated tests pass and cover new rules.
+- Back-end/front-end builds and dev server pass.
 - Code remains readable for course defense.
 - `REPORT.md` is detailed, truthful and pushed with the code.
