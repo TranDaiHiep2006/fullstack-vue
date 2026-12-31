@@ -9,4 +9,4 @@ npm run build    # production build vào dist/
 npm run preview
 ```
 
-Cổng 5173 bị chiếm bởi tiến trình Vite cũ sẽ khiến `npm run dev` báo lỗi rõ ràng (strictPort) thay vì tự chuyển sang 5174 — hãy đóng tiến trình cũ rồi chạy lại. Xem `../CONTEXT.md` và `../REPORT.md`.
+Cổng 5173 bị chiếm bởi tiến trình Vite cũ sẽ khiến `npm run dev` báo lỗi rõ ràng (strictPort) thay vì tự chuyển sang 5174 — hãy đóng tiến trình cũ rồi chạy lại. Hướng dẫn chạy đầy đủ từ bản sao sạch xem `../README.md`.

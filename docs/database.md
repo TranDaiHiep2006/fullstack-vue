@@ -23,7 +23,7 @@ Migration `20261230171815_P3ReservationsAndReaderManagement` (đã apply vào `L
 
 - **Reservation** (trước đây chỉ là placeholder chặn gia hạn): thêm `BookCopyId` (nullable, gán khi ReadyForPickup), `PickupDeadline`, `FulfilledAt`, `LoanId` (phiếu tạo khi lấy sách), `Reason` (hủy/hết hạn), `QueuePosition` (FIFO theo CreatedAt). Status ∈ Waiting/ReadyForPickup/Fulfilled/Cancelled/Expired. FK: Student→User, Book→Book, BookCopy→BookCopy, Loan→Loan (Restrict).
 - **User**: thêm `LockReason` (lý do khóa thẻ gần nhất). IsActive=false = khóa thẻ: không đăng nhập/đăng ký/đặt trước/gia hạn; phiếu/phạt cũ vẫn hiển thị, trả sách/đóng phạt vẫn xử lý.
-- Seed P3 idempotent: sinh viên bị khóa demo `1871020999` (Bùi Văn Khóa, LockReason rõ ràng). Lượt đặt trước mẫu chỉ tạo trên DB khi còn dữ liệu phù hợp lúc seed lần đầu; smoke test P3 tạo thêm đầu sách “P3 Smoke Book …” (đã đánh dấu rõ, tài khoản test bị khóa sau kiểm thử) — counts chi tiết trong REPORT.md §6.
+- Seed idempotent: sinh viên bị khóa demo `1871020999` (Bùi Văn Khóa, LockReason rõ ràng). Lượt đặt trước mẫu chỉ tạo trên DB khi còn dữ liệu phù hợp lúc seed lần đầu. Counts sau seed sạch (database mới): Books 61 · BookCopies 212 · Categories 8 · Users 34 (31 bạn đọc đang hoạt động + 1 đã khóa + thủ thư + quản trị) · Loans 5 (3 Borrowed gồm 1 quá hạn dẫn xuất, 2 PendingApproval) · Fines 1 (Unpaid 10.000đ).
 
 Quy tắc quota: số lượng tính quota của LoanService = phiếu đang hoạt động (ApprovedWaitingPickup/Borrowed/Overdue) + reservation ReadyForPickup, so với `LoanRule.MaxBooks`.
 

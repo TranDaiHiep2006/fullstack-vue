@@ -40,8 +40,8 @@
       </tbody></v-table>
 
       <v-divider class="my-4" />
-      <div class="section-title mb-2">Dọn dữ liệu kiểm thử (smoke)</div>
-      <div class="meta mb-3">Chỉ xóa bản ghi đánh dấu rõ “P3 Smoke / P3 Reader / P3 Renew” và bản ghi con của chúng. Không xóa dữ liệu seed thật. Chỉ chạy ở Development, cần nhập đúng mã xác nhận.</div>
+      <div class="section-title mb-2">Dọn dữ liệu kiểm thử</div>
+      <div class="meta mb-3">Chỉ xóa các bản ghi kiểm thử đã đánh dấu rõ ràng và bản ghi con của chúng. Không xóa dữ liệu seed thật. Chỉ chạy ở Development, cần nhập đúng mã xác nhận.</div>
       <v-row dense>
         <v-col cols="12" md="6"><v-text-field v-model="cleanupText" label="Nhập CLEAN_SMOKE_DATA để xác nhận" class="mono" /></v-col>
         <v-col cols="6" md="3"><v-btn color="warning" variant="tonal" prepend-icon="mdi-broom" :disabled="cleanupText !== 'CLEAN_SMOKE_DATA'" :loading="busyCleanup" @click="confirmCleanup">Dọn dữ liệu smoke</v-btn></v-col>

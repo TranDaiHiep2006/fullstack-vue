@@ -1,4 +1,4 @@
-# Kiến trúc (P2)
+# Kiến trúc hệ thống
 
 Vue SPA (5173) → ASP.NET Core API (5080) qua REST/JSON + JWT → EF Core 8 → SQL Server. Front-end không truy cập DB trực tiếp. Swagger chỉ Development.
 
@@ -21,10 +21,10 @@ api/http.js (axios+JWT, format dd/MM/yyyy & tiền), stores/auth, router guard t
 ## P3 — Reservation queue, reader management, responsive UI, tests
 
 - **ReservationService** (`Services/ReservationService.cs`): eligibility đặt trước (chỉ khi hết sách, không trùng loan/reservation đang hoạt động, tài khoản active, thẻ còn hạn, không quá hạn/phạt chưa đóng, quota = active loans + ReadyForPickup), tạo Waiting (QueuePosition theo CreatedAt FIFO), lazy expiration `ExpireReadyAsync` ở đầu các API loans/reservations/dashboard, `AssignCopyToNextWaitingAsync` khi trả/hủy/hết hạn, pickup chuyển thành Loan Borrowed + Fulfilled trong transaction. LoanService nay đếm cả ReadyForPickup vào quota và ưu tiên queue khi duyệt mượn thường; gia hạn bị chặn khi có Waiting/ReadyForPickup của người khác (`RESERVATION_EXISTS`).
-- **UsersController**: Librarian/Admin quản lý bạn đọc; Librarian chỉ tạo/sửa/khóa/mở khóa/đặt lại mật khẩu cho Student, Admin tạo được Librarian/Admin và đổi role. Mật khẩu tạm chỉ trả 1 lần trong response tạo/đặt lại (course-demo flow, đã ghi trong README/REPORT), lưu bằng PasswordHasher. Mọi thay đổi ghi AuditLog (không chứa mật khẩu).
+- **UsersController**: Librarian/Admin quản lý bạn đọc; Librarian chỉ tạo/sửa/khóa/mở khóa/đặt lại mật khẩu cho Student, Admin tạo được Librarian/Admin và đổi role. Mật khẩu tạm chỉ trả 1 lần trong response tạo/đặt lại (course-demo flow, đã ghi trong README), lưu bằng PasswordHasher. Mọi thay đổi ghi AuditLog (không chứa mật khẩu).
 - **Dashboard vận hành**: thẻ khẩn cấp (quá hạn, phạt chưa đóng, đặt trước chờ lấy) liên kết list đã lọc; LoanRule hiển thị thứ cấp, đọc từ `GET /dashboard/loan-rule`.
 - **Frontend responsive**: drawer temporary + nút menu khi <960px (`useDisplay mdAndUp`), bảng bọc `overflow-x-auto` với min-width cột, `VnDateInput` hiển thị dd/MM/yyyy (v-model ISO yyyy-MM-dd), `roleLabel`/status/payment-method map tiếng Việt, `fmtMoney` chống NaN/format trùng, StaffReturns đọc DailyFine từ LoanRule API, route-level lazy loading (`() => import(...)`) nên production build tách chunk theo view (chunk chính còn lớn do Vuetify — đã ghi nhận).
-- **Tests**: `backend/LibrarySystem.Api.Tests` xUnit + EF InMemory, 8 tests deterministic, không cần SQL Server/network. Lệnh: `dotnet test backend/LibrarySystem.Api.Tests/LibrarySystem.Api.Tests.csproj`.
+- **Tests**: `backend/LibrarySystem.Api.Tests` xUnit + EF InMemory, 15 tests deterministic (gồm 7 test P4 cho import/reports/lost/settings), không cần SQL Server/network. Lệnh: `dotnet test backend/LibrarySystem.Api.Tests/LibrarySystem.Api.Tests.csproj`.
 
 
 ## P4 — Import, reports, lost/damaged, settings, audit, demo safety
